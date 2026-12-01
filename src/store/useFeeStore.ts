@@ -58,6 +58,23 @@ export const useFeeStore = create<FeeState>((set, get) => ({
       const localPlans = await db.feePlans.toArray();
       const localReceipts = await db.feeReceipts.toArray();
 
+      // Auto-reconcile any existing cached negative balances or out-of-sync plans once
+      if (typeof window !== 'undefined' && !localStorage.getItem('webrajya_reconcile_v1')) {
+        try {
+          const allStudents = await db.students.toArray();
+          for (const st of allStudents) {
+            const assigned = Math.max(0, st.totalFeeAssigned || 0);
+            const paid = Math.max(0, st.totalFeePaid || 0);
+            const safeDue = Math.max(0, assigned - paid);
+            if (st.feeBalanceDue !== safeDue) {
+              await db.students.update(st.id, { feeBalanceDue: safeDue });
+            }
+          }
+          await useStudentStore.getState().loadStudents();
+          localStorage.setItem('webrajya_reconcile_v1', 'true');
+        } catch (_) {}
+      }
+
       set({
         feePlans: localPlans,
         feeReceipts: localReceipts.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),

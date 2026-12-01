@@ -337,7 +337,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     await db.transaction('rw', [
       db.products, db.invoices, db.drafts, db.stockMovements,
       db.customers, db.suppliers, db.purchaseInvoices, db.auditLogs,
-      db.keyValueSettings
+      db.keyValueSettings, db.students, db.courses, db.batches,
+      db.feePlans, db.feeReceipts, db.attendance, db.exams, db.examScores
     ], async () => {
       await db.products.clear();
       await db.invoices.clear();
@@ -348,11 +349,22 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       await db.purchaseInvoices.clear();
       await db.auditLogs.clear();
       await db.keyValueSettings.delete('activeBillingCart');
+      await db.students.clear();
+      await db.courses.clear();
+      await db.batches.clear();
+      await db.feePlans.clear();
+      await db.feeReceipts.clear();
+      await db.attendance.clear();
+      await db.exams.clear();
+      await db.examScores.clear();
     });
 
     if (typeof window !== 'undefined') {
       try {
         localStorage.removeItem('webrajya_active_cart');
+        localStorage.removeItem('webrajya_demo_4_seeded');
+        localStorage.removeItem('webrajya_batch_folders_seeded');
+        localStorage.removeItem('webrajya_reconcile_v1');
         localStorage.setItem('webrajya_last_backup_date', new Date().toISOString());
         sessionStorage.setItem('webrajya_backup_banner_dismissed', 'true');
       } catch (_) {}
