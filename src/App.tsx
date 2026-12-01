@@ -19,6 +19,7 @@ import { MobileMoreDrawer } from './components/coaching/MobileMoreDrawer';
 // Coaching Class Modules
 const FeeCounterSection = lazy(() => import('./components/coaching/FeeCounterSection').then(m => ({ default: m.FeeCounterSection })));
 const StudentsSection = lazy(() => import('./components/coaching/StudentsSection').then(m => ({ default: m.StudentsSection })));
+const BatchGroupsSection = lazy(() => import('./components/coaching/BatchGroupsSection').then(m => ({ default: m.BatchGroupsSection })));
 const AttendanceSection = lazy(() => import('./components/coaching/AttendanceSection').then(m => ({ default: m.AttendanceSection })));
 const DefaultersSection = lazy(() => import('./components/coaching/DefaultersSection').then(m => ({ default: m.DefaultersSection })));
 const ExamsMarksSection = lazy(() => import('./components/coaching/ExamsMarksSection').then(m => ({ default: m.ExamsMarksSection })));
@@ -31,6 +32,7 @@ const MultiDeviceSyncModal = lazy(() => import('./components/common/MultiDeviceS
 export type MainSection =
   | 'fee_counter'
   | 'students'
+  | 'batch_groups'
   | 'attendance'
   | 'defaulters'
   | 'exams'
@@ -39,6 +41,7 @@ export type MainSection =
 const VALID_SECTIONS: MainSection[] = [
   'fee_counter',
   'students',
+  'batch_groups',
   'attendance',
   'defaulters',
   'exams',
@@ -247,6 +250,7 @@ export function App() {
   const navItems: { id: MainSection; label: string; icon: React.ReactNode }[] = [
     { id: 'fee_counter', label: 'Fee Counter', icon: <Receipt className="w-3.5 h-3.5 text-current shrink-0" /> },
     { id: 'students', label: 'Students', icon: <Users className="w-3.5 h-3.5 text-current shrink-0" /> },
+    { id: 'batch_groups', label: 'Batch Folders', icon: <BookOpen className="w-3.5 h-3.5 text-current shrink-0" /> },
     { id: 'attendance', label: 'Attendance', icon: <Calendar className="w-3.5 h-3.5 text-current shrink-0" /> },
     { id: 'defaulters', label: 'Fee Defaulters', icon: <ShieldAlert className="w-3.5 h-3.5 text-current shrink-0" /> },
     { id: 'exams', label: 'Exams & Marks', icon: <Award className="w-3.5 h-3.5 text-current shrink-0" /> },
@@ -540,6 +544,7 @@ export function App() {
         }>
           {activeSection === 'fee_counter' && <FeeCounterSection initialStudentId={selectedFeeStudentId} />}
           {activeSection === 'students' && <StudentsSection onNavigateToFeeCounter={navigateToFeeCounter} />}
+          {activeSection === 'batch_groups' && <BatchGroupsSection />}
           {activeSection === 'attendance' && <AttendanceSection />}
           {activeSection === 'defaulters' && <DefaultersSection onNavigateToFeeCounter={navigateToFeeCounter} />}
           {activeSection === 'exams' && <ExamsMarksSection />}
@@ -588,7 +593,7 @@ export function App() {
         <button
           onClick={() => setIsMobileMoreOpen(true)}
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-bold transition-all flex-1 active:scale-95 cursor-pointer ${
-            ['defaulters', 'exams', 'settings'].includes(activeSection)
+            ['batch_groups', 'defaulters', 'exams', 'settings'].includes(activeSection)
               ? 'bg-[#C88A35] text-[#14213D] shadow-xs font-black'
               : 'text-slate-300 hover:text-white'
           }`}

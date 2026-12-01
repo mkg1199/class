@@ -13,35 +13,43 @@ import {
   Trash2
 } from 'lucide-react';
 import { useStudentStore } from '../../store/useStudentStore';
+import { useCourseStore } from '../../store/useCourseStore';
 import { useAttendanceStore } from '../../store/useAttendanceStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
-import { AttendanceStatus, SUPPORTED_STANDARDS } from '../../types';
+import { AttendanceStatus } from '../../types';
 import { sendAbsentAlertWhatsApp } from '../../lib/coachingWhatsApp';
 
 export function AttendanceSection() {
   const { students, loadStudents } = useStudentStore();
+  const { batches, loadCoursesAndBatches } = useCourseStore();
   const { attendanceRecords, loadAttendance, markBatchAttendance, deleteBatchAttendanceForDate } = useAttendanceStore();
   const { shopProfile } = useSettingsStore();
 
-  const [selectedStandard, setSelectedStandard] = useState<string>('all');
+  const [selectedBatchId, setSelectedBatchId] = useState<string>('all');
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [attendanceMap, setAttendanceMap] = useState<Record<string, { status: AttendanceStatus; remarks: string }>>({});
   const [isSaved, setIsSaved] = useState(false);
 
   useEffect(() => {
+    loadCoursesAndBatches();
     loadStudents();
     loadAttendance();
   }, []);
 
-  const classKey = selectedStandard === 'all' ? 'ALL_CLASSES' : selectedStandard;
-  const classLabel = selectedStandard === 'all' ? 'All Classes' : selectedStandard;
+  const selectedBatch = useMemo(
+    () => batches.find((b) => b.id === selectedBatchId) || null,
+    [batches, selectedBatchId]
+  );
 
-  // Students in selected class
+  const classKey = selectedBatchId === 'all' ? 'ALL_BATCHES' : selectedBatchId;
+  const classLabel = selectedBatch ? selectedBatch.name : 'All Batches';
+
+  // Students in selected batch
   const batchStudents = useMemo(() => {
     return students.filter(
-      (s) => s.status === 'active' && (selectedStandard === 'all' || s.standard === selectedStandard)
+      (s) => s.status === 'active' && (selectedBatchId === 'all' || (s.batchIds || []).includes(selectedBatchId))
     );
-  }, [students, selectedStandard]);
+  }, [students, selectedBatchId]);
 
   // Load existing records for this class and date
   useEffect(() => {
@@ -120,30 +128,30 @@ export function AttendanceSection() {
 
   return (
     <div className="space-y-6">
-      {/* Header & Class Selector */}
+      {/* Header & Batch Selector */}
       <div className="bg-white rounded-2xl border border-stone-200/80 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-stone-900 flex items-center gap-2">
             <Calendar className="w-6 h-6 text-[#C88A35]" />
-            Daily Class Attendance
+            Daily Batch Attendance
           </h1>
           <p className="text-xs text-stone-500 mt-0.5">
-            Mark daily attendance by class (LKG to Class 12) and send 1-click absent alerts to parents
+            Mark daily attendance batch-wise (Batch 1, 2, 3, 4...) and send 1-click absent alerts to parents
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Select Class */}
+          {/* Select Batch */}
           <div>
             <select
-              value={selectedStandard}
-              onChange={(e) => setSelectedStandard(e.target.value)}
+              value={selectedBatchId}
+              onChange={(e) => setSelectedBatchId(e.target.value)}
               className="px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-semibold text-stone-800 focus:outline-hidden"
             >
-              <option value="all">All Classes (LKG - 12)</option>
-              {SUPPORTED_STANDARDS.map((std) => (
-                <option key={std} value={std}>
-                  {std}
+              <option value="all">All Batches / Students</option>
+              {batches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} {b.timing ? `(${b.timing})` : ''}
                 </option>
               ))}
             </select>

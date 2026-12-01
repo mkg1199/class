@@ -24,9 +24,10 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { useStudentStore } from '../../store/useStudentStore';
+import { useCourseStore } from '../../store/useCourseStore';
 import { useFeeStore } from '../../store/useFeeStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
-import { Student, Gender, AcademicBoard, SUPPORTED_STANDARDS } from '../../types';
+import { Student, Gender, AcademicBoard, SUPPORTED_STANDARDS, SUPPORTED_SUBJECTS, StudentSubjectFee } from '../../types';
 
 interface StudentsSectionProps {
   onNavigateToFeeCounter?: (studentId: string) => void;
@@ -34,6 +35,7 @@ interface StudentsSectionProps {
 
 export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps) {
   const { students, loadStudents, addStudent, updateStudent, deleteStudent, generateNextEnrollmentNo } = useStudentStore();
+  const { batches, loadCoursesAndBatches } = useCourseStore();
   const { createFeePlanForStudent, loadFeeData } = useFeeStore();
   const { shopProfile } = useSettingsStore();
 
@@ -68,20 +70,71 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
   const [manualTotalFee, setManualTotalFee] = useState<number>(0);
   const [customInstallments, setCustomInstallments] = useState<number>(1);
   const [showMoreDetails, setShowMoreDetails] = useState<boolean>(false);
+  const [age, setAge] = useState<string>('');
+  const [enrollmentDate, setEnrollmentDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [feeStartDate, setFeeStartDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [feeEndDate, setFeeEndDate] = useState<string>('');
+  const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
+  const [selectedSubjects, setSelectedSubjects] = useState<StudentSubjectFee[]>([]);
 
   useEffect(() => {
     loadStudents();
+    loadCoursesAndBatches();
     if (typeof window !== 'undefined' && window.location.search.includes('new_student=1')) {
       openNewAdmission();
     }
   }, []);
 
+  const syncSubjectTotal = (nextSubjects: StudentSubjectFee[]) => {
+    setSelectedSubjects(nextSubjects);
+    const sum = nextSubjects.reduce((acc, s) => acc + (Number(s.fee) || 0), 0);
+    setManualTotalFee(sum);
+  };
+
+  const toggleSubject = (subjectName: string) => {
+    const exists = selectedSubjects.some((s) => s.name === subjectName);
+    const next = exists
+      ? selectedSubjects.filter((s) => s.name !== subjectName)
+      : [...selectedSubjects, { name: subjectName, fee: 500 }];
+    syncSubjectTotal(next);
+  };
+
+  const updateSubjectFee = (subjectName: string, fee: number) => {
+    const next = selectedSubjects.map((s) =>
+      s.name === subjectName ? { ...s, fee: Math.max(0, fee) } : s
+    );
+    syncSubjectTotal(next);
+  };
+
+  const selectSubjectPreset = (count: number | 'all' | 'clear') => {
+    if (count === 'clear') {
+      syncSubjectTotal([]);
+      return;
+    }
+    const list = count === 'all' ? [...SUPPORTED_SUBJECTS] : SUPPORTED_SUBJECTS.slice(0, count);
+    const next = list.map((name) => {
+      const existing = selectedSubjects.find((s) => s.name === name);
+      return existing || { name, fee: 500 };
+    });
+    syncSubjectTotal(next);
+  };
+
+  const toggleBatchSelection = (batchId: string) => {
+    setSelectedBatchIds((prev) =>
+      prev.includes(batchId) ? prev.filter((id) => id !== batchId) : [...prev, batchId]
+    );
+  };
+
   const openNewAdmission = async () => {
     const nextNo = await generateNextEnrollmentNo();
+    const today = new Date().toISOString().split('T')[0];
+    const nextYear = new Date();
+    nextYear.setFullYear(nextYear.getFullYear() + 1);
     setEditingStudent(null);
     setEnrollmentNo(nextNo);
     setName('');
     setRollNo('');
+    setAge('');
     setGender('male');
     setDob('');
     setBloodGroup('B+');
@@ -94,6 +147,11 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
     setWhatsappNumber('');
     setEmail('');
     setAddress('');
+    setEnrollmentDate(today);
+    setFeeStartDate(today);
+    setFeeEndDate(nextYear.toISOString().split('T')[0]);
+    setSelectedBatchIds([]);
+    setSelectedSubjects([]);
     setScholarshipPct(0);
     setScholarshipReason('');
     setStudentStatus('active');
@@ -107,6 +165,7 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
     setEnrollmentNo(student.enrollmentNo || '');
     setName(student.name || '');
     setRollNo(student.rollNo || '');
+    setAge(student.age !== undefined ? String(student.age) : '');
     setGender(student.gender || 'male');
     setDob(student.dob || '');
     setBloodGroup(student.bloodGroup || 'B+');
@@ -119,6 +178,11 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
     setWhatsappNumber(student.whatsappNumber || '');
     setEmail(student.email || '');
     setAddress(student.address || '');
+    setEnrollmentDate(student.enrollmentDate || student.joiningDate || new Date().toISOString().split('T')[0]);
+    setFeeStartDate(student.feeStartDate || student.enrollmentDate || student.joiningDate || new Date().toISOString().split('T')[0]);
+    setFeeEndDate(student.feeEndDate || '');
+    setSelectedBatchIds(student.batchIds || []);
+    setSelectedSubjects(student.subjects || []);
     setScholarshipPct(student.discountScholarshipPct || 0);
     setScholarshipReason('');
     setStudentStatus(student.status === 'inactive' ? 'inactive' : 'active');
@@ -135,17 +199,20 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
       const baseFee = Math.max(0, Number(manualTotalFee) || 0);
       const discount = Math.round((baseFee * scholarshipPct) / 100);
       const netAssigned = Math.max(0, baseFee - discount);
+      const parsedAge = age ? Number(age) : undefined;
 
       if (editingStudent) {
         await updateStudent(editingStudent.id, {
           enrollmentNo,
           name,
           rollNo,
+          age: parsedAge,
           gender,
           dob,
           bloodGroup,
           standard,
           stream,
+          subjects: selectedSubjects,
           schoolName,
           board,
           fatherName,
@@ -153,6 +220,11 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
           whatsappNumber: whatsappNumber || parentMobile,
           email,
           address,
+          joiningDate: enrollmentDate || editingStudent.joiningDate,
+          enrollmentDate,
+          feeStartDate,
+          feeEndDate,
+          batchIds: selectedBatchIds,
           status: studentStatus,
           discountScholarshipPct: scholarshipPct,
           totalFeeAssigned: netAssigned
@@ -166,11 +238,13 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
         enrollmentNo,
         name,
         rollNo,
+        age: parsedAge,
         gender,
         dob,
         bloodGroup,
         standard,
         stream,
+        subjects: selectedSubjects,
         schoolName,
         board,
         fatherName,
@@ -178,8 +252,11 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
         whatsappNumber: whatsappNumber || parentMobile,
         email,
         address,
-        joiningDate: new Date().toISOString().split('T')[0],
-        batchIds: [],
+        joiningDate: enrollmentDate || new Date().toISOString().split('T')[0],
+        enrollmentDate,
+        feeStartDate,
+        feeEndDate,
+        batchIds: selectedBatchIds,
         status: 'active',
         discountScholarshipPct: scholarshipPct,
         totalFeeAssigned: netAssigned,
@@ -194,10 +271,12 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
           {
             id: 'custom-' + Date.now(),
             code: 'CUSTOM',
-            name: `${standard} Tuition Fee`,
+            name: selectedSubjects.length > 0
+              ? `${standard} (${selectedSubjects.map((s) => s.name).join(', ')})`
+              : `${standard} Tuition Fee`,
             standard,
             stream,
-            subjects: [],
+            subjects: selectedSubjects.map((s) => s.name),
             durationMonths: 12,
             totalFee: baseFee,
             admissionFee: 0,
@@ -310,23 +389,34 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
             />
           </div>
 
-          {/* Row 2: Class / Standard */}
+          {/* Row 2: Class / Standard & Age */}
           <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
             <label className="sm:col-span-4 font-semibold text-stone-700">
-              Class / Standard *
+              Class / Standard & Age *
             </label>
-            <select
-              value={standard}
-              onChange={(e) => setStandard(e.target.value)}
-              className="sm:col-span-8 px-3.5 py-2.5 border border-stone-300 rounded-xl bg-white text-sm text-stone-900 font-medium focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/30 focus:border-[#C88A35]"
-              required
-            >
-              {SUPPORTED_STANDARDS.map((std) => (
-                <option key={std} value={std}>
-                  {std}
-                </option>
-              ))}
-            </select>
+            <div className="sm:col-span-8 grid grid-cols-3 gap-2.5">
+              <select
+                value={standard}
+                onChange={(e) => setStandard(e.target.value)}
+                className="col-span-2 px-3.5 py-2.5 border border-stone-300 rounded-xl bg-white text-sm text-stone-900 font-medium focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/30 focus:border-[#C88A35]"
+                required
+              >
+                {SUPPORTED_STANDARDS.map((std) => (
+                  <option key={std} value={std}>
+                    {std}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min={3}
+                max={25}
+                placeholder="Age (yrs)"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                className="px-3 py-2.5 border border-stone-300 rounded-xl font-mono text-sm text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/30 focus:border-[#C88A35]"
+              />
+            </div>
           </div>
 
           {/* Row 3: Parent Mobile / WhatsApp */}
@@ -344,7 +434,154 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
             />
           </div>
 
-          {/* Row 4: Total Fee & Installments */}
+          {/* Row 4: Enrollment Date, Fee Start & Fee End Dates */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
+            <label className="sm:col-span-4 font-semibold text-stone-700">
+              Enrollment & Fee Dates
+            </label>
+            <div className="sm:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <span className="block text-[10px] text-stone-500 mb-0.5">Enrollment Date</span>
+                <input
+                  type="date"
+                  value={enrollmentDate}
+                  onChange={(e) => setEnrollmentDate(e.target.value)}
+                  className="w-full px-2.5 py-2 border border-stone-300 rounded-xl text-xs text-stone-900"
+                />
+              </div>
+              <div>
+                <span className="block text-[10px] text-stone-500 mb-0.5">Fee Start Date</span>
+                <input
+                  type="date"
+                  value={feeStartDate}
+                  onChange={(e) => setFeeStartDate(e.target.value)}
+                  className="w-full px-2.5 py-2 border border-stone-300 rounded-xl text-xs text-stone-900"
+                />
+              </div>
+              <div>
+                <span className="block text-[10px] text-stone-500 mb-0.5">Fee End Date</span>
+                <input
+                  type="date"
+                  value={feeEndDate}
+                  onChange={(e) => setFeeEndDate(e.target.value)}
+                  className="w-full px-2.5 py-2 border border-stone-300 rounded-xl text-xs text-stone-900"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Row 5: Batch Group Assignment (Batch 1, 2, 3, 4...) */}
+          {batches.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-start gap-1.5 sm:gap-4">
+              <label className="sm:col-span-4 font-semibold text-stone-700 pt-1">
+                Batch Group
+              </label>
+              <div className="sm:col-span-8 flex flex-wrap gap-2">
+                {batches.map((b) => {
+                  const active = selectedBatchIds.includes(b.id);
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => toggleBatchSelection(b.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#14213D] text-[#E0A96D] border-[#14213D] shadow-xs'
+                          : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
+                      }`}
+                    >
+                      {b.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Row 6: Subject-Wise Fees & Auto-Calculation */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-start gap-1.5 sm:gap-4">
+            <div className="sm:col-span-4 pt-1">
+              <label className="font-semibold text-stone-700 block">
+                Subjects & Fee (₹)
+              </label>
+              <span className="text-[10px] text-stone-400 block mt-0.5">
+                Auto-calculates Total Fee
+              </span>
+            </div>
+            <div className="sm:col-span-8 space-y-2.5">
+              {/* Quick Preset Pills: 1, 2, 3, All */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {([1, 2, 3] as const).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => selectSubjectPreset(n)}
+                    className="px-2.5 py-1 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-lg text-[11px] font-semibold cursor-pointer"
+                  >
+                    {n} Subject{n > 1 ? 's' : ''}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => selectSubjectPreset('all')}
+                  className="px-2.5 py-1 bg-[#FAF7F0] hover:bg-[#F2EDE4] text-[#C88A35] border border-[#E5E1DA] rounded-lg text-[11px] font-bold cursor-pointer"
+                >
+                  All Subjects
+                </button>
+                {selectedSubjects.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => selectSubjectPreset('clear')}
+                    className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-[11px] font-semibold cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {/* Subject Checkboxes with Inline Fee Input */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {SUPPORTED_SUBJECTS.map((subj) => {
+                  const found = selectedSubjects.find((s) => s.name === subj);
+                  const checked = !!found;
+                  return (
+                    <div
+                      key={subj}
+                      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-colors ${
+                        checked
+                          ? 'bg-emerald-50/70 border-emerald-300'
+                          : 'bg-stone-50 border-stone-200'
+                      }`}
+                    >
+                      <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleSubject(subj)}
+                          className="rounded border-stone-300 text-emerald-600"
+                        />
+                        <span className={`text-xs font-semibold truncate ${checked ? 'text-emerald-950' : 'text-stone-700'}`}>
+                          {subj}
+                        </span>
+                      </label>
+                      {checked && (
+                        <input
+                          type="number"
+                          min={0}
+                          value={found.fee}
+                          onChange={(e) => updateSubjectFee(subj, Number(e.target.value) || 0)}
+                          className="w-20 px-2 py-1 border border-emerald-300 rounded-lg bg-white font-mono font-bold text-xs text-right text-stone-900"
+                          title={`${subj} fee (₹)`}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Row 7: Total Fee & Installments */}
           <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
             <label className="sm:col-span-4 font-semibold text-stone-700">
               Total Fee (₹) & Installments

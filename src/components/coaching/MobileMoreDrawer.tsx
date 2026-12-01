@@ -75,6 +75,22 @@ export function MobileMoreDrawer({
             Academic Operations
           </span>
           <button
+            onClick={() => handleSelect('batch_groups')}
+            className="w-full p-3.5 bg-[#FAF9F5] hover:bg-[#F2EDE4] border border-[#E5E1DA] rounded-2xl text-left transition-all active:scale-97 flex items-center justify-between"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#14213D] text-[#C88A35] flex items-center justify-center shrink-0">
+                <BookOpen className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="font-bold text-xs text-[#1C1917] block">Batch Folders (1–4)</span>
+                <span className="text-[10px] text-stone-500">Group students into Batch folders</span>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-stone-400" />
+          </button>
+
+          <button
             onClick={() => handleSelect('defaulters')}
             className="w-full p-3.5 bg-[#FAF9F5] hover:bg-[#F2EDE4] border border-[#E5E1DA] rounded-2xl text-left transition-all active:scale-97 flex items-center justify-between"
           >

@@ -12,6 +12,7 @@ interface CollectFeeParams {
   lateFine?: number;
   discountAmount?: number;
   paymentMode: 'cash' | 'upi' | 'card' | 'cheque' | 'netbanking';
+  paymentDate?: string;
   transactionRef?: string;
   bankName?: string;
   chequeDate?: string;
@@ -102,10 +103,11 @@ export const useFeeStore = create<FeeState>((set, get) => ({
       const splitAmount = Math.floor(netFeePayable / count);
       const remainder = netFeePayable - splitAmount * count;
 
-      const today = new Date();
+      const startAnchor = student.feeStartDate || student.enrollmentDate || student.joiningDate;
+      const baseDate = startAnchor ? new Date(startAnchor) : new Date();
       for (let i = 0; i < count; i++) {
-        const dueDate = new Date(today);
-        dueDate.setMonth(today.getMonth() + i * 2); // Every 2 months
+        const dueDate = new Date(baseDate);
+        dueDate.setMonth(baseDate.getMonth() + i + 1); // Next month cycle (e.g. 1 Dec -> 1 Jan)
 
         const amount = i === 0 ? splitAmount + remainder : splitAmount;
         installments.push({
@@ -113,7 +115,7 @@ export const useFeeStore = create<FeeState>((set, get) => ({
           studentId: student.id,
           courseId: course.id,
           installmentNumber: i + 1,
-          title: i === 0 ? 'Admission & 1st Installment' : `Installment ${i + 1}`,
+          title: count === 1 ? 'Full Fee / Cycle 1' : `Cycle ${i + 1} (${dueDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })})`,
           dueDate: dueDate.toISOString().split('T')[0],
           amount,
           paidAmount: 0,
@@ -211,7 +213,7 @@ export const useFeeStore = create<FeeState>((set, get) => ({
     const plan = get().feePlans.find((p) => p.studentId === params.studentId);
     const receiptNumber = await get().generateNextReceiptNumber();
     const now = new Date();
-    const paymentDate = now.toISOString().split('T')[0];
+    const paymentDate = params.paymentDate || now.toISOString().split('T')[0];
     const paymentTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     let remainingPayment = params.amountPaid;

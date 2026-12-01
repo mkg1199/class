@@ -48,6 +48,76 @@ export const useCourseStore = create<CourseState>((set, get) => ({
         localBatches = await db.batches.toArray();
       }
 
+      // Seed 4 default Batch Folders (Batch 1, Batch 2, Batch 3, Batch 4) if empty
+      if (
+        localBatches.length === 0 &&
+        typeof window !== 'undefined' &&
+        !localStorage.getItem('webrajya_batch_folders_seeded')
+      ) {
+        const now = new Date().toISOString();
+        const defaultFolders: Batch[] = [
+          {
+            id: 'batch-folder-1',
+            courseId: 'group',
+            courseName: 'Group Folder',
+            name: 'Batch 1',
+            standard: 'Group',
+            timing: 'Morning',
+            days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+            maxCapacity: 50,
+            currentStrength: 0,
+            academicYear: '2026-2027',
+            isActive: true,
+            createdAt: now
+          },
+          {
+            id: 'batch-folder-2',
+            courseId: 'group',
+            courseName: 'Group Folder',
+            name: 'Batch 2',
+            standard: 'Group',
+            timing: 'Afternoon',
+            days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+            maxCapacity: 50,
+            currentStrength: 0,
+            academicYear: '2026-2027',
+            isActive: true,
+            createdAt: now
+          },
+          {
+            id: 'batch-folder-3',
+            courseId: 'group',
+            courseName: 'Group Folder',
+            name: 'Batch 3',
+            standard: 'Group',
+            timing: 'Evening',
+            days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+            maxCapacity: 50,
+            currentStrength: 0,
+            academicYear: '2026-2027',
+            isActive: true,
+            createdAt: now
+          },
+          {
+            id: 'batch-folder-4',
+            courseId: 'group',
+            courseName: 'Group Folder',
+            name: 'Batch 4',
+            standard: 'Group',
+            timing: 'Special',
+            days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+            maxCapacity: 50,
+            currentStrength: 0,
+            academicYear: '2026-2027',
+            isActive: true,
+            createdAt: now
+          }
+        ];
+        await db.batches.bulkPut(defaultFolders);
+        localStorage.setItem('webrajya_batch_folders_seeded', 'true');
+        localBatches = defaultFolders;
+      }
+
       set({
         courses: localCourses.sort((a, b) => a.name.localeCompare(b.name)),
         batches: localBatches.sort((a, b) => a.name.localeCompare(b.name)),

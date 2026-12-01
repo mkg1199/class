@@ -6,12 +6,17 @@ export function sendFeeReceiptWhatsApp(receipt: FeeReceipt, profile: ShopProfile
 
   const instituteName = profile.shopName && !profile.shopName.toLowerCase().includes('retail') ? profile.shopName : 'WebRajya Tuition';
   const installmentText = receipt.installmentTitles.join(', ') || 'Fee Installment';
+  const isFullyPaid = receipt.balanceRemaining <= 0;
+
+  const statusFooter = isFullyPaid
+    ? `✅ *Status:* FULL FEE PAID — Thank you for your timely payment!`
+    : `⚠️ *Remaining Balance Due:* ₹${receipt.balanceRemaining.toLocaleString('en-IN')}\n🔔 *Gentle Reminder:* Kindly clear the remaining balance of ₹${receipt.balanceRemaining.toLocaleString('en-IN')} at your earliest.`;
 
   const text = `🎓 *${instituteName.toUpperCase()}*
-*FEE PAYMENT RECEIPT*
+*${isFullyPaid ? 'FEE PAYMENT RECEIPT (PAID)' : 'PARTIAL FEE RECEIPT & REMINDER'}*
 ━━━━━━━━━━━━━━━━━━━━
 📄 *Receipt No:* ${receipt.receiptNumber}
-📅 *Date:* ${receipt.paymentDate} (${receipt.paymentTime || ''})
+📅 *Payment Date:* ${receipt.paymentDate} (${receipt.paymentTime || ''})
 👨‍🎓 *Student:* ${receipt.studentName}
 🆔 *Enrollment No:* ${receipt.enrollmentNo}
 📚 *Standard/Class:* ${receipt.standard}
@@ -19,9 +24,9 @@ export function sendFeeReceiptWhatsApp(receipt: FeeReceipt, profile: ShopProfile
 ━━━━━━━━━━━━━━━━━━━━
 💵 *Amount Paid:* ₹${receipt.netReceived.toLocaleString('en-IN')}
 💰 *Payment Mode:* ${receipt.paymentMode.toUpperCase()} ${receipt.transactionRef ? `(${receipt.transactionRef})` : ''}
-⚠️ *Remaining Due:* ₹${receipt.balanceRemaining.toLocaleString('en-IN')}
+${statusFooter}
 ━━━━━━━━━━━━━━━━━━━━
-Thank you for your payment. For queries, call ${profile.phone || ''}.`;
+For queries, call ${profile.phone || ''}.`;
 
   const encoded = encodeURIComponent(text);
   window.open(`https://wa.me/${targetPhone}?text=${encoded}`, '_blank');

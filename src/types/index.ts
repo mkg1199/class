@@ -336,6 +336,22 @@ export const SUPPORTED_STANDARDS = [
 ] as const;
 
 export type SupportedStandard = typeof SUPPORTED_STANDARDS[number];
+export const SUPPORTED_SUBJECTS = [
+  'SST',
+  'English',
+  'Maths',
+  'Science',
+  'Hindi',
+  'Sanskrit',
+  'EVS'
+] as const;
+export type SupportedSubject = typeof SUPPORTED_SUBJECTS[number];
+
+export interface StudentSubjectFee {
+  name: string;
+  fee: number;
+}
+
 export type StudentStatus = 'active' | 'inactive' | 'alumni' | 'dropped';
 export type Gender = 'male' | 'female' | 'other';
 export type AcademicBoard = 'CBSE' | 'ICSE' | 'State Board' | 'IB' | 'Other';
@@ -345,12 +361,14 @@ export interface Student {
   enrollmentNo: string;
   rollNo?: string;
   name: string;
+  age?: number;
   gender?: Gender;
   dob?: string;
   bloodGroup?: string;
   photoUrl?: string;
-  standard: SupportedStandard | string; // 'LKG' | 'UKG' | 'Class 1' ... 'Class 10'
+  standard: SupportedStandard | string; // 'LKG' | 'UKG' | 'Class 1' ... 'Class 12'
   stream?: string; // Science / Commerce / Arts / Foundation
+  subjects?: StudentSubjectFee[];
   schoolName?: string;
   board?: AcademicBoard | string;
   fatherName?: string;
@@ -363,7 +381,10 @@ export interface Student {
   city?: string;
   pincode?: string;
   joiningDate: string;
-  batchIds: string[]; // Batches enrolled in
+  enrollmentDate?: string;
+  feeStartDate?: string;
+  feeEndDate?: string;
+  batchIds: string[]; // Batch folders enrolled in
   status: StudentStatus;
   discountScholarshipPct?: number;
   totalFeeAssigned?: number;

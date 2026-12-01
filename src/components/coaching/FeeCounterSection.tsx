@@ -28,6 +28,7 @@ import { useCourseStore } from '../../store/useCourseStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { Student, FeePlan, FeeReceipt, FeePaymentMode, FeeInstallmentSchedule } from '../../types';
 import { FeeReceiptModal } from './FeeReceiptModal';
+import { sendFeeDueReminderWhatsApp } from '../../lib/coachingWhatsApp';
 
 interface FeeCounterSectionProps {
   initialStudentId?: string | null;
@@ -67,6 +68,7 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
   const [lateFine, setLateFine] = useState<number>(0);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [paymentMode, setPaymentMode] = useState<FeePaymentMode>('upi');
+  const [paymentDate, setPaymentDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [transactionRef, setTransactionRef] = useState('');
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -251,6 +253,7 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
         lateFine,
         discountAmount,
         paymentMode,
+        paymentDate,
         transactionRef,
         notes,
         collectedBy: 'Fee Counter Staff'
@@ -359,20 +362,29 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
 
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100 text-xs">
                 <div className="p-2.5 bg-stone-50 rounded-lg">
-                  <span className="text-stone-400 block text-[10px]">CLASS / STREAM</span>
-                  <span className="font-medium text-stone-800">{selectedStudent.standard}</span>
+                  <span className="text-stone-400 block text-[10px]">CLASS / AGE</span>
+                  <span className="font-medium text-stone-800">
+                    {selectedStudent.standard} {selectedStudent.age ? `• ${selectedStudent.age} yrs` : ''}
+                  </span>
                 </div>
                 <div className="p-2.5 bg-stone-50 rounded-lg">
-                  <span className="text-stone-400 block text-[10px]">ROLL NUMBER</span>
-                  <span className="font-mono font-medium text-stone-800">{selectedStudent.rollNo || 'N/A'}</span>
+                  <span className="text-stone-400 block text-[10px]">ENROLLED / FEE CYCLE</span>
+                  <span className="font-mono font-medium text-stone-800 text-[11px]">
+                    {selectedStudent.feeStartDate || selectedStudent.enrollmentDate || selectedStudent.joiningDate}
+                    {selectedStudent.feeEndDate ? ` → ${selectedStudent.feeEndDate}` : ''}
+                  </span>
                 </div>
                 <div className="p-2.5 bg-stone-50 rounded-lg">
                   <span className="text-stone-400 block text-[10px]">PARENT PHONE</span>
                   <span className="font-mono font-medium text-stone-800">{selectedStudent.parentMobile}</span>
                 </div>
                 <div className="p-2.5 bg-stone-50 rounded-lg">
-                  <span className="text-stone-400 block text-[10px]">SCHOOL</span>
-                  <span className="font-medium text-stone-800 truncate block">{selectedStudent.schoolName || 'N/A'}</span>
+                  <span className="text-stone-400 block text-[10px]">SUBJECTS</span>
+                  <span className="font-medium text-stone-800 truncate block">
+                    {selectedStudent.subjects && selectedStudent.subjects.length > 0
+                      ? selectedStudent.subjects.map((s) => s.name).join(', ')
+                      : 'All / Custom'}
+                  </span>
                 </div>
               </div>
 
@@ -396,6 +408,19 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
                     ₹{(selectedStudent.feeBalanceDue || 0).toLocaleString('en-IN')}
                   </span>
                 </div>
+                {(selectedStudent.feeBalanceDue || 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextDue = studentFeePlan?.installments.find((i) => i.status !== 'paid')?.dueDate || 'Immediate';
+                      sendFeeDueReminderWhatsApp(selectedStudent, selectedStudent.feeBalanceDue || 0, nextDue, shopProfile);
+                    }}
+                    className="w-full py-2 bg-[#C88A35] hover:bg-[#B37929] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                    Send Due Reminder on WhatsApp
+                  </button>
+                )}
               </div>
             </div>
 
@@ -667,7 +692,19 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-stone-700 mb-1">
+                          Payment Date
+                        </label>
+                        <input
+                          type="date"
+                          value={paymentDate}
+                          onChange={(e) => setPaymentDate(e.target.value)}
+                          className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/25"
+                          required
+                        />
+                      </div>
                       <div>
                         <label className="block text-xs font-medium text-stone-700 mb-1">
                           Transaction Ref / UPI UTR / Cheque No
