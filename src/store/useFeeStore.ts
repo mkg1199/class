@@ -34,7 +34,10 @@ interface FeeState {
     customInstallments?: { title: string; dueDate: string; amount: number }[]
   ) => Promise<FeePlan>;
   updateFeePlan: (id: string, updates: Partial<FeePlan>) => Promise<void>;
+  deleteFeePlan: (id: string) => Promise<void>;
   collectFee: (params: CollectFeeParams) => Promise<FeeReceipt>;
+  updateReceipt: (id: string, updates: Partial<Pick<FeeReceipt, 'paymentMode' | 'transactionRef' | 'notes' | 'paymentDate'>>) => Promise<void>;
+  deleteReceipt: (id: string) => Promise<void>;
   getFeePlanByStudentId: (studentId: string) => FeePlan | undefined;
   getReceiptsByStudentId: (studentId: string) => FeeReceipt[];
   getDefaultersList: () => { student: Student; plan?: FeePlan; overdueAmount: number }[];
@@ -50,14 +53,8 @@ export const useFeeStore = create<FeeState>((set, get) => ({
   loadFeeData: async () => {
     set({ isLoading: true, error: null });
     try {
-      let localPlans = await db.feePlans.toArray();
-      let localReceipts = await db.feeReceipts.toArray();
-
-      const demoPlanIds = ['plan-101'];
-      if (localPlans.some(p => demoPlanIds.includes(p.id))) {
-        await db.feePlans.bulkDelete(demoPlanIds);
-        localPlans = await db.feePlans.toArray();
-      }
+      const localPlans = await db.feePlans.toArray();
+      const localReceipts = await db.feeReceipts.toArray();
 
       set({
         feePlans: localPlans,
@@ -166,11 +163,45 @@ export const useFeeStore = create<FeeState>((set, get) => ({
   updateFeePlan: async (id, updates) => {
     const existing = get().feePlans.find((p) => p.id === id);
     if (!existing) return;
-    const updated: FeePlan = { ...existing, ...updates, updatedAt: new Date().toISOString() };
+    const installments = updates.installments ?? existing.installments;
+    const netFeePayable = updates.netFeePayable ?? installments.reduce((sum, i) => sum + i.amount, 0);
+    const totalPaid = installments.reduce((sum, i) => sum + i.paidAmount, 0);
+    const balanceDue = Math.max(0, netFeePayable - totalPaid);
+    const status = balanceDue === 0 ? 'paid' : totalPaid > 0 ? 'partial' : 'pending';
+
+    const updated: FeePlan = {
+      ...existing,
+      ...updates,
+      installments,
+      netFeePayable,
+      totalPaid,
+      balanceDue,
+      status,
+      updatedAt: new Date().toISOString()
+    };
     await db.feePlans.put(updated);
     set((state) => ({
       feePlans: state.feePlans.map((p) => (p.id === id ? updated : p))
     }));
+    await useStudentStore.getState().updateStudent(existing.studentId, {
+      totalFeeAssigned: netFeePayable,
+      totalFeePaid: totalPaid,
+      feeBalanceDue: balanceDue
+    });
+  },
+
+  deleteFeePlan: async (id) => {
+    const existing = get().feePlans.find((p) => p.id === id);
+    if (!existing) return;
+    await db.feePlans.delete(id);
+    set((state) => ({
+      feePlans: state.feePlans.filter((p) => p.id !== id)
+    }));
+    await useStudentStore.getState().updateStudent(existing.studentId, {
+      totalFeeAssigned: 0,
+      totalFeePaid: 0,
+      feeBalanceDue: 0
+    });
   },
 
   collectFee: async (params) => {
@@ -263,6 +294,64 @@ export const useFeeStore = create<FeeState>((set, get) => ({
     }));
 
     return receipt;
+  },
+
+  updateReceipt: async (id, updates) => {
+    const existing = get().feeReceipts.find((r) => r.id === id);
+    if (!existing) return;
+    const updated: FeeReceipt = { ...existing, ...updates };
+    await db.feeReceipts.put(updated);
+    set((state) => ({
+      feeReceipts: state.feeReceipts.map((r) => (r.id === id ? updated : r))
+    }));
+  },
+
+  deleteReceipt: async (id) => {
+    const receipt = get().feeReceipts.find((r) => r.id === id);
+    if (!receipt) return;
+
+    await db.feeReceipts.delete(id);
+    set((state) => ({
+      feeReceipts: state.feeReceipts.filter((r) => r.id !== id)
+    }));
+
+    // Reverse payment on the student's fee plan and student summary
+    const plan = get().feePlans.find((p) => p.studentId === receipt.studentId);
+    if (plan) {
+      let toReverse = receipt.baseAmount;
+      const updatedInstallments = [...plan.installments].map((inst) => ({ ...inst }));
+      // Reverse from matching installments first, in reverse order
+      for (let i = updatedInstallments.length - 1; i >= 0 && toReverse > 0; i--) {
+        const inst = updatedInstallments[i];
+        if (receipt.installmentIds.includes(inst.id) && inst.paidAmount > 0) {
+          const deduct = Math.min(inst.paidAmount, toReverse);
+          inst.paidAmount -= deduct;
+          inst.balanceAmount = Math.max(0, inst.amount - inst.paidAmount);
+          inst.status = inst.paidAmount === 0 ? 'pending' : inst.balanceAmount === 0 ? 'paid' : 'partial';
+          toReverse -= deduct;
+        }
+      }
+      // If any remainder (e.g. custom payment), reverse from any paid installments
+      for (let i = updatedInstallments.length - 1; i >= 0 && toReverse > 0; i--) {
+        const inst = updatedInstallments[i];
+        if (inst.paidAmount > 0) {
+          const deduct = Math.min(inst.paidAmount, toReverse);
+          inst.paidAmount -= deduct;
+          inst.balanceAmount = Math.max(0, inst.amount - inst.paidAmount);
+          inst.status = inst.paidAmount === 0 ? 'pending' : inst.balanceAmount === 0 ? 'paid' : 'partial';
+          toReverse -= deduct;
+        }
+      }
+      await get().updateFeePlan(plan.id, { installments: updatedInstallments });
+    } else {
+      const student = useStudentStore.getState().getStudentById(receipt.studentId);
+      if (student) {
+        const newPaid = Math.max(0, (student.totalFeePaid || 0) - receipt.baseAmount);
+        await useStudentStore.getState().updateStudent(student.id, {
+          totalFeePaid: newPaid
+        });
+      }
+    }
   },
 
   getFeePlanByStudentId: (studentId) => get().feePlans.find((p) => p.studentId === studentId),

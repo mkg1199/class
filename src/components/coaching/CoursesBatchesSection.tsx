@@ -16,12 +16,14 @@ import { useStudentStore } from '../../store/useStudentStore';
 import { Course, Batch, SUPPORTED_STANDARDS } from '../../types';
 
 export function CoursesBatchesSection() {
-  const { courses, batches, loadCoursesAndBatches, addCourse, deleteCourse, addBatch, deleteBatch } = useCourseStore();
+  const { courses, batches, loadCoursesAndBatches, addCourse, updateCourse, deleteCourse, addBatch, updateBatch, deleteBatch } = useCourseStore();
   const { students, loadStudents } = useStudentStore();
 
   const [activeTab, setActiveTab] = useState<'batches' | 'courses'>('batches');
   const [isAddCourseModalOpen, setIsAddCourseModalOpen] = useState(false);
   const [isAddBatchModalOpen, setIsAddBatchModalOpen] = useState(false);
+  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+  const [editingBatch, setEditingBatch] = useState<Batch | null>(null);
 
   // Course Form
   const [courseCode, setCourseCode] = useState('');
@@ -48,11 +50,63 @@ export function CoursesBatchesSection() {
     loadStudents();
   }, []);
 
+  const openAddCourse = () => {
+    setEditingCourse(null);
+    setCourseCode('');
+    setCourseName('');
+    setCourseStandard('Class 10');
+    setCourseStream('Foundation');
+    setCourseSubjects('Physics, Chemistry, Maths');
+    setCourseDuration(12);
+    setCourseFee(40000);
+    setCourseInstallments(3);
+    setIsAddCourseModalOpen(true);
+  };
+
+  const openEditCourse = (course: Course) => {
+    setEditingCourse(course);
+    setCourseCode(course.code || '');
+    setCourseName(course.name || '');
+    setCourseStandard(course.standard || 'Class 10');
+    setCourseStream(course.stream || 'Foundation');
+    setCourseSubjects((course.subjects || []).join(', '));
+    setCourseDuration(course.durationMonths || 12);
+    setCourseFee(course.totalFee || 0);
+    setCourseInstallments(course.installmentCount || 1);
+    setIsAddCourseModalOpen(true);
+  };
+
+  const openAddBatch = () => {
+    setEditingBatch(null);
+    setBatchName('');
+    setBatchCourseId(courses[0]?.id || '');
+    setBatchStandard(courses[0]?.standard || 'Class 10');
+    setBatchTiming('04:30 PM - 06:30 PM');
+    setBatchDays('Mon, Wed, Fri');
+    setBatchClassroom('Room 101');
+    setBatchFaculty('');
+    setBatchCapacity(35);
+    setIsAddBatchModalOpen(true);
+  };
+
+  const openEditBatch = (batch: Batch) => {
+    setEditingBatch(batch);
+    setBatchName(batch.name || '');
+    setBatchCourseId(batch.courseId || courses[0]?.id || '');
+    setBatchStandard(batch.standard || 'Class 10');
+    setBatchTiming(batch.timing || '');
+    setBatchDays((batch.days || []).join(', '));
+    setBatchClassroom(batch.classroom || '');
+    setBatchFaculty(batch.facultyName || '');
+    setBatchCapacity(batch.maxCapacity || 35);
+    setIsAddBatchModalOpen(true);
+  };
+
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!courseName || !courseStandard) return;
 
-    await addCourse({
+    const payload = {
       code: courseCode || `CRS-${Date.now().toString().slice(-4)}`,
       name: courseName,
       standard: courseStandard,
@@ -63,9 +117,16 @@ export function CoursesBatchesSection() {
       admissionFee: Math.round((Number(courseFee) || 0) * 0.2),
       installmentCount: Number(courseInstallments) || 1,
       isActive: true
-    });
+    };
+
+    if (editingCourse) {
+      await updateCourse(editingCourse.id, payload);
+    } else {
+      await addCourse(payload);
+    }
 
     setIsAddCourseModalOpen(false);
+    setEditingCourse(null);
     setCourseName('');
     setCourseCode('');
   };
@@ -75,8 +136,7 @@ export function CoursesBatchesSection() {
     if (!batchName) return;
 
     const selectedCourse = courses.find((c) => c.id === batchCourseId) || courses[0];
-
-    await addBatch({
+    const payload = {
       name: batchName,
       courseId: selectedCourse?.id || '',
       courseName: selectedCourse?.name || 'General Course',
@@ -85,13 +145,22 @@ export function CoursesBatchesSection() {
       days: batchDays.split(',').map((d) => d.trim()).filter(Boolean),
       classroom: batchClassroom,
       facultyName: batchFaculty,
-      maxCapacity: Number(batchCapacity) || 40,
-      currentStrength: 0,
-      academicYear: '2026-2027',
-      isActive: true
-    });
+      maxCapacity: Number(batchCapacity) || 40
+    };
+
+    if (editingBatch) {
+      await updateBatch(editingBatch.id, payload);
+    } else {
+      await addBatch({
+        ...payload,
+        currentStrength: 0,
+        academicYear: '2026-2027',
+        isActive: true
+      });
+    }
 
     setIsAddBatchModalOpen(false);
+    setEditingBatch(null);
     setBatchName('');
   };
 
@@ -131,10 +200,7 @@ export function CoursesBatchesSection() {
 
           {activeTab === 'batches' ? (
             <button
-              onClick={() => {
-                setBatchCourseId(courses[0]?.id || '');
-                setIsAddBatchModalOpen(true);
-              }}
+              onClick={openAddBatch}
               className="px-3.5 py-2 bg-[#C88A35] hover:bg-[#B37929] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -142,7 +208,7 @@ export function CoursesBatchesSection() {
             </button>
           ) : (
             <button
-              onClick={() => setIsAddCourseModalOpen(true)}
+              onClick={openAddCourse}
               className="px-3.5 py-2 bg-[#C88A35] hover:bg-[#B37929] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -164,7 +230,7 @@ export function CoursesBatchesSection() {
               Create your first classroom batch with timings, days, and assigned teacher to schedule student sessions.
             </p>
             <button
-              onClick={() => setIsAddBatchModalOpen(true)}
+              onClick={openAddBatch}
               className="mt-5 px-4 py-2.5 bg-[#C88A35] hover:bg-[#B37929] text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95"
             >
               <Plus className="w-4 h-4" />
@@ -191,14 +257,24 @@ export function CoursesBatchesSection() {
                         <h3 className="font-bold text-gray-900 text-base mt-1.5">{batch.name}</h3>
                         <p className="text-xs text-gray-400 mt-0.5">{batch.courseName}</p>
                       </div>
-                      <button
-                        onClick={() => {
-                          if (confirm(`Delete batch "${batch.name}"?`)) deleteBatch(batch.id);
-                        }}
-                        className="text-gray-400 hover:text-red-500 p-1"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => openEditBatch(batch)}
+                          className="text-gray-400 hover:text-blue-600 p-1 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
+                          title="Edit Batch"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (confirm(`Delete batch "${batch.name}"?`)) deleteBatch(batch.id);
+                          }}
+                          className="text-gray-400 hover:text-red-500 p-1 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                          title="Delete Batch"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
                     {/* Batch Details List */}
@@ -288,14 +364,24 @@ export function CoursesBatchesSection() {
                     <h3 className="font-bold text-gray-900 text-base mt-1.5">{course.name}</h3>
                     <span className="text-xs text-gray-500">{course.standard} • {course.stream}</span>
                   </div>
-                  <button
-                    onClick={() => {
-                      if (confirm(`Delete course "${course.name}"?`)) deleteCourse(course.id);
-                    }}
-                    className="text-gray-400 hover:text-red-500 p-1"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => openEditCourse(course)}
+                      className="text-gray-400 hover:text-blue-600 p-1 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
+                      title="Edit Course"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (confirm(`Delete course "${course.name}"?`)) deleteCourse(course.id);
+                      }}
+                      className="text-gray-400 hover:text-red-500 p-1 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                      title="Delete Course"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 {course.description && (
@@ -333,27 +419,47 @@ export function CoursesBatchesSection() {
         )
       )}
 
-      {/* CREATE COURSE MODAL */}
+      {/* CREATE / EDIT COURSE MODAL */}
       {isAddCourseModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-900 text-white">
-              <h3 className="font-bold text-sm">Add New Academic Course</h3>
-              <button onClick={() => setIsAddCourseModalOpen(false)} className="text-slate-400 hover:text-white">
+              <h3 className="font-bold text-sm">
+                {editingCourse ? `Edit Course: ${editingCourse.name}` : 'Add New Academic Course'}
+              </h3>
+              <button
+                onClick={() => {
+                  setIsAddCourseModalOpen(false);
+                  setEditingCourse(null);
+                }}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleCreateCourse} className="p-6 space-y-4 text-xs">
-              <div>
-                <label className="block text-gray-700 font-medium mb-1">Course Name *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Class 10 - Mathematics & Science"
-                  value={courseName}
-                  onChange={(e) => setCourseName(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl"
-                  required
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-gray-700 font-medium mb-1">Course Name *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Class 10 - Mathematics & Science"
+                    value={courseName}
+                    onChange={(e) => setCourseName(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 font-medium mb-1">Course Code</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. CRS-101"
+                    value={courseCode}
+                    onChange={(e) => setCourseCode(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -390,9 +496,9 @@ export function CoursesBatchesSection() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-xl"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-gray-700 font-medium mb-1">Total Course Fee (₹) *</label>
+                  <label className="block text-gray-700 font-medium mb-1">Total Fee (₹) *</label>
                   <input
                     type="number"
                     value={courseFee}
@@ -402,7 +508,7 @@ export function CoursesBatchesSection() {
                   />
                 </div>
                 <div>
-                  <label className="block text-gray-700 font-medium mb-1">No. of Installments</label>
+                  <label className="block text-gray-700 font-medium mb-1">Installments</label>
                   <input
                     type="number"
                     min={1}
@@ -412,20 +518,34 @@ export function CoursesBatchesSection() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono"
                   />
                 </div>
+                <div>
+                  <label className="block text-gray-700 font-medium mb-1">Duration (Mo)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={36}
+                    value={courseDuration}
+                    onChange={(e) => setCourseDuration(Number(e.target.value))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono"
+                  />
+                </div>
               </div>
               <div className="pt-3 border-t border-gray-100 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsAddCourseModalOpen(false)}
-                  className="px-4 py-2 border border-gray-300 rounded-xl text-gray-600"
+                  onClick={() => {
+                    setIsAddCourseModalOpen(false);
+                    setEditingCourse(null);
+                  }}
+                  className="px-4 py-2 border border-gray-300 rounded-xl text-gray-600 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold"
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold cursor-pointer"
                 >
-                  Save Course
+                  {editingCourse ? 'Save Changes' : 'Save Course'}
                 </button>
               </div>
             </form>
@@ -433,13 +553,21 @@ export function CoursesBatchesSection() {
         </div>
       )}
 
-      {/* CREATE BATCH MODAL */}
+      {/* CREATE / EDIT BATCH MODAL */}
       {isAddBatchModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-900 text-white">
-              <h3 className="font-bold text-sm">Schedule New Batch</h3>
-              <button onClick={() => setIsAddBatchModalOpen(false)} className="text-slate-400 hover:text-white">
+              <h3 className="font-bold text-sm">
+                {editingBatch ? `Edit Batch: ${editingBatch.name}` : 'Schedule New Batch'}
+              </h3>
+              <button
+                onClick={() => {
+                  setIsAddBatchModalOpen(false);
+                  setEditingBatch(null);
+                }}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -455,19 +583,36 @@ export function CoursesBatchesSection() {
                   required
                 />
               </div>
-              <div>
-                <label className="block text-gray-700 font-medium mb-1">Associated Course *</label>
-                <select
-                  value={batchCourseId}
-                  onChange={(e) => setBatchCourseId(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white"
-                >
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.standard})
-                    </option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 font-medium mb-1">Associated Course</label>
+                  <select
+                    value={batchCourseId}
+                    onChange={(e) => setBatchCourseId(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white"
+                  >
+                    <option value="">-- General Course --</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.standard})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-gray-700 font-medium mb-1">Class / Standard *</label>
+                  <select
+                    value={batchStandard}
+                    onChange={(e) => setBatchStandard(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white"
+                  >
+                    {SUPPORTED_STANDARDS.map((std) => (
+                      <option key={std} value={std}>
+                        {std}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -489,9 +634,9 @@ export function CoursesBatchesSection() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-gray-700 font-medium mb-1">Assigned Faculty / Teacher</label>
+                  <label className="block text-gray-700 font-medium mb-1">Assigned Faculty</label>
                   <input
                     type="text"
                     value={batchFaculty}
@@ -500,7 +645,17 @@ export function CoursesBatchesSection() {
                   />
                 </div>
                 <div>
-                  <label className="block text-gray-700 font-medium mb-1">Maximum Student Capacity</label>
+                  <label className="block text-gray-700 font-medium mb-1">Classroom / Room</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Room 101"
+                    value={batchClassroom}
+                    onChange={(e) => setBatchClassroom(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 font-medium mb-1">Max Capacity</label>
                   <input
                     type="number"
                     value={batchCapacity}
@@ -512,16 +667,19 @@ export function CoursesBatchesSection() {
               <div className="pt-3 border-t border-gray-100 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsAddBatchModalOpen(false)}
-                  className="px-4 py-2 border border-gray-300 rounded-xl text-gray-600"
+                  onClick={() => {
+                    setIsAddBatchModalOpen(false);
+                    setEditingBatch(null);
+                  }}
+                  className="px-4 py-2 border border-gray-300 rounded-xl text-gray-600 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold"
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold cursor-pointer"
                 >
-                  Schedule Batch
+                  {editingBatch ? 'Save Changes' : 'Schedule Batch'}
                 </button>
               </div>
             </form>

@@ -1,26 +1,15 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { 
-  ShoppingBag, Package, Boxes, Users, Receipt, Settings, Store, 
-  Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
-  ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
-  Sparkles, BookOpen, Award, ShieldAlert, Calendar, GraduationCap
+  Users, Receipt, Settings, Headphones, LogOut, Download, Monitor,
+  ShieldCheck, X, LayoutGrid, ChevronDown, Maximize2, Minimize2,
+  BookOpen, Award, ShieldAlert, Calendar
 } from 'lucide-react';
-import { BillingSection } from './components/billing/BillingSection';
 import { ToastContainer, ToastMessage } from './components/common/Toast';
 import { usePwaInstall } from './utils/usePwaInstall';
 import { useAuthStore } from './store/useAuthStore';
-import { useKeyboardShortcuts } from './utils/keyboard';
-import { useProductStore, isDemoStationeryProduct } from './store/useProductStore';
-import { useCustomerStore } from './store/useCustomerStore';
-import { useSalesStore } from './store/useSalesStore';
-import { useBillingStore } from './store/useBillingStore';
 import { useSettingsStore } from './store/useSettingsStore';
-import { useChatbotStore } from './store/useChatbotStore';
-import { initializeRealtimeLiveSync, useRealtimeStore } from './lib/realtimeSync';
-import { db } from './lib/db';
-import { getSupabaseClient } from './lib/supabase';
+import { initializeRealtimeLiveSync } from './lib/realtimeSync';
 import { useStudentStore } from './store/useStudentStore';
-import { useCourseStore } from './store/useCourseStore';
 import { useFeeStore } from './store/useFeeStore';
 import { useExamStore } from './store/useExamStore';
 
@@ -30,50 +19,29 @@ import { MobileMoreDrawer } from './components/coaching/MobileMoreDrawer';
 // Coaching Class Modules
 const FeeCounterSection = lazy(() => import('./components/coaching/FeeCounterSection').then(m => ({ default: m.FeeCounterSection })));
 const StudentsSection = lazy(() => import('./components/coaching/StudentsSection').then(m => ({ default: m.StudentsSection })));
-const CoursesBatchesSection = lazy(() => import('./components/coaching/CoursesBatchesSection').then(m => ({ default: m.CoursesBatchesSection })));
 const AttendanceSection = lazy(() => import('./components/coaching/AttendanceSection').then(m => ({ default: m.AttendanceSection })));
-const ExamsMarksSection = lazy(() => import('./components/coaching/ExamsMarksSection').then(m => ({ default: m.ExamsMarksSection })));
 const DefaultersSection = lazy(() => import('./components/coaching/DefaultersSection').then(m => ({ default: m.DefaultersSection })));
+const ExamsMarksSection = lazy(() => import('./components/coaching/ExamsMarksSection').then(m => ({ default: m.ExamsMarksSection })));
 
-// Code-split heavy views to guarantee instant 0ms first-contentful-paint
-const ProductsSection = lazy(() => import('./components/products/ProductsSection').then(m => ({ default: m.ProductsSection })));
-const InventorySection = lazy(() => import('./components/inventory/InventorySection').then(m => ({ default: m.InventorySection })));
-const CustomersSection = lazy(() => import('./components/customers/CustomersSection').then(m => ({ default: m.CustomersSection })));
-const SalesSection = lazy(() => import('./components/sales/SalesSection').then(m => ({ default: m.SalesSection })));
 const SettingsSection = lazy(() => import('./components/settings/SettingsSection').then(m => ({ default: m.SettingsSection })));
 const SupportModal = lazy(() => import('./components/common/SupportModal').then(m => ({ default: m.SupportModal })));
-const ShareReportsModal = lazy(() => import('./components/caReports/ShareReportsModal').then(m => ({ default: m.ShareReportsModal })));
 const PwaInstallModal = lazy(() => import('./components/common/PwaInstallModal').then(m => ({ default: m.PwaInstallModal })));
-const DailyCashRegisterModal = lazy(() => import('./components/cashRegister/DailyCashRegisterModal').then(m => ({ default: m.DailyCashRegisterModal })));
-const AICopilotModal = lazy(() => import('./components/common/AICopilotModal').then(m => ({ default: m.AICopilotModal })));
 const MultiDeviceSyncModal = lazy(() => import('./components/common/MultiDeviceSyncModal').then(m => ({ default: m.MultiDeviceSyncModal })));
 
 export type MainSection =
   | 'fee_counter'
   | 'students'
-  | 'batches'
   | 'attendance'
-  | 'exams'
   | 'defaulters'
-  | 'billing'
-  | 'products'
-  | 'inventory'
-  | 'customers'
-  | 'sales'
+  | 'exams'
   | 'settings';
 
 const VALID_SECTIONS: MainSection[] = [
   'fee_counter',
   'students',
-  'batches',
   'attendance',
-  'exams',
   'defaulters',
-  'billing',
-  'products',
-  'inventory',
-  'customers',
-  'sales',
+  'exams',
   'settings'
 ];
 
@@ -91,18 +59,16 @@ function getInitialSection(): MainSection {
 }
 
 export function App() {
-  const { isAuthenticated, logout, user } = useAuthStore();
-  const loadProducts = useProductStore((state) => state.loadProducts);
-  const loadCustomers = useCustomerStore((state) => state.loadCustomers);
-  const loadInvoices = useSalesStore((state) => state.loadInvoices);
-  const cartItemsCount = useBillingStore((state) => state.items.length);
-  const products = useProductStore((state) => state.products);
-  const lowStockCount = products.filter(p => p.isActive !== false && p.stockQty <= p.minStockLevel && p.stockQty >= 0).length;
-  const toggleChatbot = useChatbotStore((state) => state.toggleOpen);
-  const { status: realtimeStatus, connectedDevices, latencyMs } = useRealtimeStore();
+  const { isAuthenticated, logout } = useAuthStore();
 
   // Invoicing is the main default page whenever opening the app
   const [activeSection, setActiveSection] = useState<MainSection>(getInitialSection);
+  const [selectedFeeStudentId, setSelectedFeeStudentId] = useState<string | null>(null);
+
+  const navigateToFeeCounter = (studentId: string) => {
+    setSelectedFeeStudentId(studentId);
+    setActiveSection('fee_counter');
+  };
 
   useEffect(() => {
     window.location.hash = activeSection;
@@ -111,7 +77,7 @@ export function App() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '') as MainSection;
-      if (['billing', 'products', 'sales', 'settings'].includes(hash)) {
+      if (VALID_SECTIONS.includes(hash)) {
         setActiveSection(hash);
       }
     };
@@ -120,7 +86,6 @@ export function App() {
   }, []);
 
   const { shopProfile, loadSettings } = useSettingsStore();
-  const [isCashRegisterOpen, setIsCashRegisterOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
 
@@ -174,59 +139,8 @@ export function App() {
   const isSyncingRef = useRef(false);
 
   useEffect(() => {
-    // Complete Clean Slate for New Client: Purge any old stock movements (Img 3), old demo products, old invoices, and cart
-    if (typeof window !== 'undefined' && !localStorage.getItem('sukhyamart_clean_client_v1')) {
-      (async () => {
-        try {
-          await db.transaction('rw', [
-            db.products, db.invoices, db.drafts, db.stockMovements,
-            db.customers, db.suppliers, db.purchaseInvoices, db.keyValueSettings
-          ], async () => {
-            await db.stockMovements.clear();
-            await db.products.clear();
-            await db.invoices.clear();
-            await db.drafts.clear();
-            await db.purchaseInvoices.clear();
-            await db.suppliers.clear();
-            await db.customers.clear();
-            await db.keyValueSettings.delete('activeBillingCart');
-          });
-
-          // Reset cart in state
-          useBillingStore.getState().clearBill();
-
-          // Reset backup date so orange safety banner is dismissed
-          localStorage.setItem('webrajya_last_backup_date', new Date().toISOString());
-          sessionStorage.setItem('webrajya_backup_banner_dismissed', 'true');
-          localStorage.setItem('sukhyamart_clean_client_v1', 'true');
-
-          // Wipe old records from Supabase Cloud (leaving API keys & store settings intact!)
-          const client = getSupabaseClient();
-          if (client) {
-            try {
-              await client.from('stock_movements').delete().neq('id', 'keep_none');
-              await client.from('invoice_items').delete().neq('id', 'keep_none');
-              await client.from('invoices').delete().neq('id', 'keep_none');
-              await client.from('purchase_invoice_items').delete().neq('id', 'keep_none');
-              await client.from('purchase_invoices').delete().neq('id', 'keep_none');
-              await client.from('products').delete().neq('id', 'keep_none');
-              await client.from('suppliers').delete().neq('id', 'keep_none');
-              await client.from('customers').delete().neq('id', 'cust_default_cash');
-            } catch (_) {}
-          }
-
-          await Promise.allSettled([
-            loadProducts(true),
-            loadCustomers(true),
-            loadInvoices(true)
-          ]);
-        } catch (_) {}
-      })();
-    }
-
     // Initial data load on mount (Coaching Class ERP)
     useStudentStore.getState().loadStudents();
-    useCourseStore.getState().loadCoursesAndBatches();
     useFeeStore.getState().loadFeeData();
     useExamStore.getState().loadExamsAndScores();
     loadSettings();
@@ -240,8 +154,6 @@ export function App() {
       isSyncingRef.current = true;
       try {
         await Promise.allSettled([
-          loadCustomers(true),
-          loadInvoices(true),
           loadSettings()
         ]);
       } catch (_) {
@@ -251,8 +163,6 @@ export function App() {
       }
     };
 
-    // Passive 60-second safety heartbeat interval (conserves mobile battery & eliminates UI lag).
-    // Live multi-device updates are pushed instantly via Supabase Realtime WebSocket channels.
     const heartbeatInterval = setInterval(runSilentSync, 60000);
 
     const handleVisibilityChange = () => {
@@ -271,12 +181,10 @@ export function App() {
       window.removeEventListener('focus', handleVisibilityChange);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [loadProducts, loadCustomers, loadInvoices, loadSettings]);
+  }, [loadSettings]);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [isAddProductOpenFromApp, setIsAddProductOpenFromApp] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
-  const [isShareReportsOpen, setIsShareReportsOpen] = useState(false);
 
   const { 
     hasNativePrompt, isInstalled, isStandalone, isIos, promptInstall 
@@ -336,33 +244,13 @@ export function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  // Global Keyboard Navigation Shortcuts
-  useKeyboardShortcuts({
-    onF2_NewBill: () => {
-      if (activeSection !== 'fee_counter') setActiveSection('fee_counter');
-    },
-    onF4_SearchProduct: () => {
-      if (activeSection !== 'fee_counter') setActiveSection('fee_counter');
-    },
-    onF8_QuickPay: () => {
-      if (activeSection !== 'fee_counter') setActiveSection('fee_counter');
-    },
-    onF9_SaveAndPrint: () => {
-      if (activeSection !== 'fee_counter') setActiveSection('fee_counter');
-    },
-    onF10_HoldDraft: () => {
-      if (activeSection !== 'fee_counter') setActiveSection('fee_counter');
-    }
-  });
-
-  const navItems: { id: MainSection; label: string; icon: React.ReactNode; shortcut: string }[] = [
-    { id: 'fee_counter', label: 'Fee Counter', icon: <Receipt className="w-3.5 h-3.5 text-current shrink-0" />, shortcut: 'F2' },
-    { id: 'students', label: 'Students', icon: <Users className="w-3.5 h-3.5 text-current shrink-0" />, shortcut: '' },
-    { id: 'batches', label: 'Batches & Courses', icon: <BookOpen className="w-3.5 h-3.5 text-current shrink-0" />, shortcut: '' },
-    { id: 'attendance', label: 'Attendance', icon: <Calendar className="w-3.5 h-3.5 text-current shrink-0" />, shortcut: '' },
-    { id: 'exams', label: 'Exams & Marks', icon: <Award className="w-3.5 h-3.5 text-current shrink-0" />, shortcut: '' },
-    { id: 'defaulters', label: 'Defaulters', icon: <ShieldAlert className="w-3.5 h-3.5 text-current shrink-0" />, shortcut: '' },
-    { id: 'settings', label: 'Settings', icon: <Settings className="w-3.5 h-3.5 text-current shrink-0" />, shortcut: '' },
+  const navItems: { id: MainSection; label: string; icon: React.ReactNode }[] = [
+    { id: 'fee_counter', label: 'Fee Counter', icon: <Receipt className="w-3.5 h-3.5 text-current shrink-0" /> },
+    { id: 'students', label: 'Students', icon: <Users className="w-3.5 h-3.5 text-current shrink-0" /> },
+    { id: 'attendance', label: 'Attendance', icon: <Calendar className="w-3.5 h-3.5 text-current shrink-0" /> },
+    { id: 'defaulters', label: 'Fee Defaulters', icon: <ShieldAlert className="w-3.5 h-3.5 text-current shrink-0" /> },
+    { id: 'exams', label: 'Exams & Marks', icon: <Award className="w-3.5 h-3.5 text-current shrink-0" /> },
+    { id: 'settings', label: 'Settings', icon: <Settings className="w-3.5 h-3.5 text-current shrink-0" /> },
   ];
 
   // Render Login Page if user is not authenticated
@@ -418,15 +306,6 @@ export function App() {
                     </span>
                     <span className="truncate">{item.label}</span>
                   </div>
-                  {item.shortcut && (
-                    <span
-                      className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold leading-none ${
-                        isActive ? 'bg-[#14213D] text-[#C88A35]' : 'bg-black/30 text-white/70'
-                      }`}
-                    >
-                      {item.shortcut}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -471,40 +350,12 @@ export function App() {
                     Quick Tools & Services
                   </span>
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-200">
-                    5 Tools
+                    2 Tools
                   </span>
                 </div>
 
                 <div className="py-1 space-y-1">
-                  {/* 1. WebRajya AI Chatbot */}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      toggleChatbot(true);
-                      setIsToolsMenuOpen(false);
-                    }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-indigo-50 border border-transparent hover:border-indigo-200 transition-all group cursor-pointer"
-                  >
-                    <div className="w-9 h-9 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs border border-slate-200 group-hover:scale-105 transition-transform">
-                      <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-indigo-950 flex items-center gap-1.5">
-                          WebRajya AI Chatbot
-                        </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                          Free AI
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        Ask questions, software directions & store help
-                      </p>
-                    </div>
-                  </button>
-
-                  {/* 2. App Download / Install */}
+                  {/* 1. App Download / Install */}
                   {!isInsideElectron ? (
                     <button
                       type="button"
@@ -551,63 +402,7 @@ export function App() {
                     </div>
                   )}
 
-                  {/* 3. CA Reports */}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsShareReportsOpen(true);
-                      setIsToolsMenuOpen(false);
-                    }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-green-50 border border-transparent hover:border-green-200 transition-all group cursor-pointer"
-                  >
-                    <div className="w-9 h-9 rounded-lg bg-green-100 text-green-700 border border-green-200 flex items-center justify-center shrink-0 group-hover:bg-green-700 group-hover:text-white transition-colors">
-                      <FileSpreadsheet className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-green-950">
-                          CA Reports
-                        </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-green-100 text-green-800">
-                          Excel / PDF
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        Share monthly sales & tax data with CA
-                      </p>
-                    </div>
-                  </button>
-
-                  {/* 4. Daily Cash Register */}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsCashRegisterOpen(true);
-                      setIsToolsMenuOpen(false);
-                    }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-amber-50 border border-transparent hover:border-amber-200 transition-all group cursor-pointer"
-                  >
-                    <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0 group-hover:bg-amber-600 group-hover:text-white transition-colors">
-                      <Calculator className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-amber-950">
-                          Cash Register
-                        </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                          Daily Cash
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        Daily cash drawer & day-end balance
-                      </p>
-                    </div>
-                  </button>
-
-                  {/* 5. Support */}
+                  {/* 2. Support */}
                   <button
                     type="button"
                     role="menuitem"
@@ -743,33 +538,11 @@ export function App() {
             Loading workspace...
           </div>
         }>
-          {activeSection === 'fee_counter' && <FeeCounterSection />}
-          {activeSection === 'students' && <StudentsSection />}
-          {activeSection === 'batches' && <CoursesBatchesSection />}
+          {activeSection === 'fee_counter' && <FeeCounterSection initialStudentId={selectedFeeStudentId} />}
+          {activeSection === 'students' && <StudentsSection onNavigateToFeeCounter={navigateToFeeCounter} />}
           {activeSection === 'attendance' && <AttendanceSection />}
+          {activeSection === 'defaulters' && <DefaultersSection onNavigateToFeeCounter={navigateToFeeCounter} />}
           {activeSection === 'exams' && <ExamsMarksSection />}
-          {activeSection === 'defaulters' && (
-            <DefaultersSection onNavigateToFeeCounter={() => setActiveSection('fee_counter')} />
-          )}
-          {activeSection === 'billing' && (
-            <BillingSection 
-              onToast={addToast} 
-              onOpenAddProductModal={() => {
-                setActiveSection('products');
-                setIsAddProductOpenFromApp(true);
-              }} 
-            />
-          )}
-          {activeSection === 'products' && (
-            <ProductsSection 
-              onToast={addToast} 
-              isAddModalOpenFromExternal={isAddProductOpenFromApp}
-              onCloseExternalModal={() => setIsAddProductOpenFromApp(false)}
-            />
-          )}
-          {activeSection === 'inventory' && <InventorySection onToast={addToast} />}
-          {activeSection === 'customers' && <CustomersSection onToast={addToast} />}
-          {activeSection === 'sales' && <SalesSection onToast={addToast} onNavigateToBilling={() => setActiveSection('billing')} />}
           {activeSection === 'settings' && <SettingsSection onToast={addToast} />}
         </Suspense>
       </main>
@@ -815,7 +588,7 @@ export function App() {
         <button
           onClick={() => setIsMobileMoreOpen(true)}
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-bold transition-all flex-1 active:scale-95 cursor-pointer ${
-            ['batches', 'exams', 'defaulters', 'settings'].includes(activeSection)
+            ['defaulters', 'exams', 'settings'].includes(activeSection)
               ? 'bg-[#C88A35] text-[#14213D] shadow-xs font-black'
               : 'text-slate-300 hover:text-white'
           }`}
@@ -840,15 +613,6 @@ export function App() {
         {/* Support Contact Modal */}
         {isSupportOpen && <SupportModal isOpen={isSupportOpen} onClose={() => setIsSupportOpen(false)} />}
 
-        {/* Share Reports with CA Modal */}
-        {isShareReportsOpen && (
-          <ShareReportsModal
-            isOpen={isShareReportsOpen}
-            onClose={() => setIsShareReportsOpen(false)}
-            onToast={addToast}
-          />
-        )}
-
         {/* PWA / Windows Install Modal (Laptop, Tablet & Mobile) */}
         {isInstallModalOpen && (
           <PwaInstallModal
@@ -862,16 +626,6 @@ export function App() {
           />
         )}
 
-        {/* Daily Cash Register & Day-End Cash Closure Modal */}
-        {isCashRegisterOpen && (
-          <DailyCashRegisterModal
-            isOpen={isCashRegisterOpen}
-            onClose={() => setIsCashRegisterOpen(false)}
-            shopProfile={shopProfile}
-            onToast={addToast}
-          />
-        )}
-
         {/* Multi-Device Live Sync Status & Diagnostic Modal */}
         {isSyncModalOpen && (
           <MultiDeviceSyncModal
@@ -880,19 +634,6 @@ export function App() {
             onNavigateToSettings={() => setActiveSection('settings')}
           />
         )}
-
-        {/* 100% Free WebRajya Invoice Chatbot */}
-        <AICopilotModal
-          onNavigateSection={(sec) => {
-            setActiveSection(sec);
-          }}
-          onOpenModal={(modalType) => {
-            setActiveSection('inventory');
-            setTimeout(() => {
-              window.dispatchEvent(new CustomEvent('open-inventory-modal', { detail: modalType }));
-            }, 80);
-          }}
-        />
       </Suspense>
 
       {/* Toast Notification Container */}

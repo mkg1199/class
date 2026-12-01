@@ -9,53 +9,45 @@ import {
   Save,
   Users,
   Send,
-  Sparkles
+  Sparkles,
+  Trash2
 } from 'lucide-react';
-import { useCourseStore } from '../../store/useCourseStore';
 import { useStudentStore } from '../../store/useStudentStore';
 import { useAttendanceStore } from '../../store/useAttendanceStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
-import { AttendanceStatus } from '../../types';
+import { AttendanceStatus, SUPPORTED_STANDARDS } from '../../types';
 import { sendAbsentAlertWhatsApp } from '../../lib/coachingWhatsApp';
 
 export function AttendanceSection() {
-  const { batches, loadCoursesAndBatches } = useCourseStore();
   const { students, loadStudents } = useStudentStore();
-  const { attendanceRecords, loadAttendance, markBatchAttendance, markParentAlertSent } = useAttendanceStore();
+  const { attendanceRecords, loadAttendance, markBatchAttendance, deleteBatchAttendanceForDate } = useAttendanceStore();
   const { shopProfile } = useSettingsStore();
 
-  const [selectedBatchId, setSelectedBatchId] = useState<string>('');
+  const [selectedStandard, setSelectedStandard] = useState<string>('all');
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [attendanceMap, setAttendanceMap] = useState<Record<string, { status: AttendanceStatus; remarks: string }>>({});
   const [isSaved, setIsSaved] = useState(false);
 
   useEffect(() => {
-    loadCoursesAndBatches();
     loadStudents();
     loadAttendance();
   }, []);
 
-  useEffect(() => {
-    if (batches.length > 0 && !selectedBatchId) {
-      setSelectedBatchId(batches[0].id);
-    }
-  }, [batches]);
+  const classKey = selectedStandard === 'all' ? 'ALL_CLASSES' : selectedStandard;
+  const classLabel = selectedStandard === 'all' ? 'All Classes' : selectedStandard;
 
-  const selectedBatch = useMemo(() => {
-    return batches.find((b) => b.id === selectedBatchId);
-  }, [batches, selectedBatchId]);
-
-  // Students in selected batch
+  // Students in selected class
   const batchStudents = useMemo(() => {
-    if (!selectedBatchId) return [];
-    return students.filter((s) => s.batchIds.includes(selectedBatchId) && s.status === 'active');
-  }, [students, selectedBatchId]);
+    return students.filter(
+      (s) => s.status === 'active' && (selectedStandard === 'all' || s.standard === selectedStandard)
+    );
+  }, [students, selectedStandard]);
 
-  // Load existing records for this batch and date
+  // Load existing records for this class and date
   useEffect(() => {
-    if (!selectedBatchId || !selectedDate) return;
+    if (!selectedDate) return;
     const existing = attendanceRecords.filter(
-      (r) => r.batchId === selectedBatchId && r.date === selectedDate
+      (r) => r.batchId === classKey && r.date === selectedDate
     );
 
     const initialMap: Record<string, { status: AttendanceStatus; remarks: string }> = {};
@@ -72,7 +64,7 @@ export function AttendanceSection() {
 
     setAttendanceMap(initialMap);
     setIsSaved(existing.length > 0);
-  }, [selectedBatchId, selectedDate, batchStudents, attendanceRecords]);
+  }, [classKey, selectedDate, batchStudents, attendanceRecords]);
 
   const handleStatusChange = (studentId: string, status: AttendanceStatus) => {
     setAttendanceMap((prev) => ({
@@ -106,7 +98,7 @@ export function AttendanceSection() {
   };
 
   const handleSaveAttendance = async () => {
-    if (!selectedBatch) return;
+    if (batchStudents.length === 0) return;
 
     const payload = batchStudents.map((s) => ({
       studentId: s.id,
@@ -116,7 +108,7 @@ export function AttendanceSection() {
       remarks: attendanceMap[s.id]?.remarks || ''
     }));
 
-    await markBatchAttendance(selectedBatch.id, selectedBatch.name, selectedDate, payload);
+    await markBatchAttendance(classKey, classLabel, selectedDate, payload);
     setIsSaved(true);
   };
 
@@ -128,29 +120,30 @@ export function AttendanceSection() {
 
   return (
     <div className="space-y-6">
-      {/* Header & Batch Selector */}
+      {/* Header & Class Selector */}
       <div className="bg-white rounded-2xl border border-stone-200/80 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-stone-900 flex items-center gap-2">
             <Calendar className="w-6 h-6 text-[#C88A35]" />
-            Daily Batch Attendance
+            Daily Class Attendance
           </h1>
           <p className="text-xs text-stone-500 mt-0.5">
-            Mark daily attendance, monitor presence rates and send 1-click absent alerts to parents
+            Mark daily attendance by class (LKG to Class 12) and send 1-click absent alerts to parents
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Select Batch */}
+          {/* Select Class */}
           <div>
             <select
-              value={selectedBatchId}
-              onChange={(e) => setSelectedBatchId(e.target.value)}
+              value={selectedStandard}
+              onChange={(e) => setSelectedStandard(e.target.value)}
               className="px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-semibold text-stone-800 focus:outline-hidden"
             >
-              {batches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.standard})
+              <option value="all">All Classes (LKG - 12)</option>
+              {SUPPORTED_STANDARDS.map((std) => (
+                <option key={std} value={std}>
+                  {std}
                 </option>
               ))}
             </select>
@@ -169,19 +162,7 @@ export function AttendanceSection() {
       </div>
 
       {/* Metrics & Quick Actions */}
-      {batches.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-stone-200/80 p-12 text-center shadow-xs flex flex-col items-center justify-center max-w-lg mx-auto my-6">
-          <div className="w-16 h-16 rounded-2xl bg-[#C88A35]/10 text-[#C88A35] flex items-center justify-center mb-4">
-            <Calendar className="w-8 h-8" />
-          </div>
-          <h3 className="font-bold text-base text-stone-900">No Batches Available</h3>
-          <p className="text-xs text-stone-500 mt-1.5 max-w-sm text-center leading-relaxed">
-            Please create at least one classroom batch in the "Batches & Courses" section before marking daily attendance.
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-stone-200/80 shadow-xs">
           <span className="text-xs text-stone-400 block">Total Students</span>
           <span className="font-mono text-2xl font-bold text-stone-900">{batchStudents.length}</span>
@@ -220,17 +201,34 @@ export function AttendanceSection() {
             </button>
           </div>
 
-          <button
-            onClick={handleSaveAttendance}
-            className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${
-              isSaved
-                ? 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                : 'bg-[#C88A35] hover:bg-[#B37929] text-white shadow-[#C88A35]/20'
-            }`}
-          >
-            <Save className="w-4 h-4" />
-            {isSaved ? 'Attendance Saved ✓' : 'Save Attendance'}
-          </button>
+          <div className="flex items-center gap-2">
+            {isSaved && (
+              <button
+                onClick={async () => {
+                  if (confirm(`Clear saved attendance for ${classLabel} on ${selectedDate}?`)) {
+                    await deleteBatchAttendanceForDate(classKey, selectedDate);
+                    setIsSaved(false);
+                  }
+                }}
+                className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Delete saved attendance for this date"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Clear
+              </button>
+            )}
+            <button
+              onClick={handleSaveAttendance}
+              className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${
+                isSaved
+                  ? 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                  : 'bg-[#C88A35] hover:bg-[#B37929] text-white shadow-[#C88A35]/20'
+              }`}
+            >
+              <Save className="w-4 h-4" />
+              {isSaved ? 'Attendance Saved ✓' : 'Save Attendance'}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Student Attendance Cards View (< md) */}
@@ -261,13 +259,12 @@ export function AttendanceSection() {
                     {currentStatus === 'absent' && (
                       <button
                         onClick={() => {
-                          if (!selectedBatch) return;
                           sendAbsentAlertWhatsApp(
                             {
                               id: `temp-${student.id}`,
                               date: selectedDate,
-                              batchId: selectedBatch.id,
-                              batchName: selectedBatch.name,
+                              batchId: classKey,
+                              batchName: student.standard || classLabel,
                               studentId: student.id,
                               studentName: student.name,
                               rollNo: student.rollNo,
@@ -278,7 +275,7 @@ export function AttendanceSection() {
                             shopProfile
                           );
                         }}
-                        className="px-2.5 py-1 bg-red-50 text-red-700 font-bold rounded-lg text-[10px] flex items-center gap-1 border border-red-200"
+                        className="px-2.5 py-1 bg-red-50 text-red-700 font-bold rounded-lg text-[10px] flex items-center gap-1 border border-red-200 cursor-pointer"
                       >
                         <Smartphone className="w-3 h-3" />
                         Alert Parent
@@ -314,6 +311,15 @@ export function AttendanceSection() {
                       );
                     })}
                   </div>
+
+                  {/* Mobile Remarks Input */}
+                  <input
+                    type="text"
+                    placeholder="Add remark / excuse..."
+                    value={attendanceMap[student.id]?.remarks || ''}
+                    onChange={(e) => handleRemarkChange(student.id, e.target.value)}
+                    className="w-full px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs"
+                  />
                 </div>
               );
             })
@@ -395,13 +401,12 @@ export function AttendanceSection() {
                         {currentStatus === 'absent' ? (
                           <button
                             onClick={() => {
-                              if (!selectedBatch) return;
                               sendAbsentAlertWhatsApp(
                                 {
                                   id: `temp-${student.id}`,
                                   date: selectedDate,
-                                  batchId: selectedBatch.id,
-                                  batchName: selectedBatch.name,
+                                  batchId: classKey,
+                                  batchName: student.standard || classLabel,
                                   studentId: student.id,
                                   studentName: student.name,
                                   rollNo: student.rollNo,
@@ -431,8 +436,6 @@ export function AttendanceSection() {
           </table>
         </div>
       </div>
-      </>
-      )}
     </div>
   );
 }

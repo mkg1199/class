@@ -69,65 +69,45 @@ export function MobileMoreDrawer({
           </div>
         </div>
 
-        {/* Section 1: Academic Management */}
+        {/* Section 1: Academic Operations */}
         <div className="space-y-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block px-1">
             Academic Operations
           </span>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              onClick={() => handleSelect('batches')}
-              className="p-3.5 bg-[#FAF9F5] hover:bg-[#F2EDE4] border border-[#E5E1DA] rounded-2xl text-left transition-all active:scale-97 flex flex-col justify-between h-24"
-            >
-              <div className="w-8 h-8 rounded-xl bg-[#14213D] text-[#C88A35] flex items-center justify-center">
-                <BookOpen className="w-4 h-4" />
+          <button
+            onClick={() => handleSelect('defaulters')}
+            className="w-full p-3.5 bg-[#FAF9F5] hover:bg-[#F2EDE4] border border-[#E5E1DA] rounded-2xl text-left transition-all active:scale-97 flex items-center justify-between"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#14213D] text-[#C88A35] flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
-                <span className="font-bold text-xs text-[#1C1917] block">Batches & Courses</span>
-                <span className="text-[10px] text-stone-500">Timetable & Schedule</span>
+                <span className="font-bold text-xs text-[#1C1917] block">Fee Defaulters & Dues</span>
+                <span className="text-[10px] text-stone-500">Overdue Installments & WhatsApp Notices</span>
               </div>
-            </button>
+            </div>
+            <ChevronRight className="w-4 h-4 text-stone-400" />
+          </button>
 
-            <button
-              onClick={() => handleSelect('exams')}
-              className="p-3.5 bg-[#FAF9F5] hover:bg-[#F2EDE4] border border-[#E5E1DA] rounded-2xl text-left transition-all active:scale-97 flex flex-col justify-between h-24"
-            >
-              <div className="w-8 h-8 rounded-xl bg-[#C88A35]/20 text-[#C88A35] flex items-center justify-center">
-                <Award className="w-4 h-4" />
+          <button
+            onClick={() => handleSelect('exams')}
+            className="w-full p-3.5 bg-[#FAF9F5] hover:bg-[#F2EDE4] border border-[#E5E1DA] rounded-2xl text-left transition-all active:scale-97 flex items-center justify-between"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#14213D] text-[#C88A35] flex items-center justify-center shrink-0">
+                <Award className="w-5 h-5" />
               </div>
               <div>
-                <span className="font-bold text-xs text-[#1C1917] block">Exams & Tests</span>
-                <span className="text-[10px] text-stone-500">Marks & Report Cards</span>
+                <span className="font-bold text-xs text-[#1C1917] block">Exams & Marks</span>
+                <span className="text-[10px] text-stone-500">Test Series, Scorecards & Merit Ranks</span>
               </div>
-            </button>
-          </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-stone-400" />
+          </button>
         </div>
 
-        {/* Section 2: Dues & Finance */}
-        <div className="space-y-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block px-1">
-            Accounts & Dues
-          </span>
-          <div className="space-y-2">
-            <button
-              onClick={() => handleSelect('defaulters')}
-              className="w-full p-3 bg-amber-50/70 hover:bg-amber-50 border border-amber-200/80 rounded-2xl text-left transition-all active:scale-98 flex items-center justify-between"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-                  <ShieldAlert className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="font-bold text-xs text-amber-950 block">Fee Defaulters List</span>
-                  <span className="text-[10px] text-amber-700/80">Send 1-Click WhatsApp Reminders</span>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-amber-500" />
-            </button>
-          </div>
-        </div>
-
-        {/* Section 3: Institute Profile & Settings */}
+        {/* Section 2: Institute Profile & Settings */}
         <div className="space-y-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block px-1">
             Settings & System
@@ -143,7 +123,7 @@ export function MobileMoreDrawer({
                 </div>
                 <div>
                   <span className="font-bold text-xs text-[#1C1917] block">Institute Settings</span>
-                  <span className="text-[10px] text-stone-500">Logo, Director Sign, Receipt Style</span>
+                  <span className="text-[10px] text-stone-500">Logo, Header, Receipt Style & Backup</span>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-stone-400" />

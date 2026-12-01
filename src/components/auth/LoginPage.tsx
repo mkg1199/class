@@ -55,9 +55,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onOpenSupport }) => {
           </div>
           <div>
             <div className="text-sm font-black text-[#0F172A] tracking-wider uppercase leading-none">
-              WEBRAJYA <span className="text-[#D9683E]">INVOICE</span>
+              WEBRAJYA <span className="text-[#D9683E]">TUITION</span>
             </div>
-            <div className="text-[11px] text-[#6B5E4C] font-semibold mt-0.5">Retail Billing & Store ERP</div>
+            <div className="text-[11px] text-[#6B5E4C] font-semibold mt-0.5">Coaching ERP & Fee Manager</div>
           </div>
         </div>
 

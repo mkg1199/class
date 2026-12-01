@@ -9,30 +9,59 @@ import {
   CheckCircle2,
   AlertCircle,
   Clock,
-  Printer,
+  Smartphone,
   Share2,
   Calendar,
   Phone,
   BookOpen,
   ArrowRight,
   ShieldAlert,
-  Sparkles
+  Sparkles,
+  Edit,
+  Trash2,
+  Plus,
+  X
 } from 'lucide-react';
 import { useStudentStore } from '../../store/useStudentStore';
 import { useFeeStore } from '../../store/useFeeStore';
 import { useCourseStore } from '../../store/useCourseStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
-import { Student, FeePlan, FeeReceipt, FeePaymentMode } from '../../types';
+import { Student, FeePlan, FeeReceipt, FeePaymentMode, FeeInstallmentSchedule } from '../../types';
 import { FeeReceiptModal } from './FeeReceiptModal';
 
-export function FeeCounterSection() {
+interface FeeCounterSectionProps {
+  initialStudentId?: string | null;
+}
+
+export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) {
   const { students, searchStudents, loadStudents } = useStudentStore();
-  const { feePlans, feeReceipts, loadFeeData, collectFee, createFeePlanForStudent } = useFeeStore();
+  const {
+    feePlans,
+    feeReceipts,
+    loadFeeData,
+    collectFee,
+    createFeePlanForStudent,
+    updateFeePlan,
+    deleteFeePlan,
+    updateReceipt,
+    deleteReceipt
+  } = useFeeStore();
   const { courses, loadCoursesAndBatches } = useCourseStore();
   const { shopProfile } = useSettingsStore();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(initialStudentId || null);
+  const selectedStudent = useMemo(
+    () => students.find((s) => s.id === selectedStudentId) || null,
+    [students, selectedStudentId]
+  );
+
+  useEffect(() => {
+    if (initialStudentId) {
+      setSelectedStudentId(initialStudentId);
+    }
+  }, [initialStudentId]);
+
   const [selectedInstallmentIds, setSelectedInstallmentIds] = useState<string[]>([]);
   const [customAmount, setCustomAmount] = useState<string>('');
   const [lateFine, setLateFine] = useState<number>(0);
@@ -42,6 +71,19 @@ export function FeeCounterSection() {
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<FeeReceipt | null>(null);
+
+  // Edit Receipt Modal state
+  const [editingReceipt, setEditingReceipt] = useState<FeeReceipt | null>(null);
+  const [editReceiptMode, setEditReceiptMode] = useState<FeePaymentMode>('upi');
+  const [editReceiptRef, setEditReceiptRef] = useState('');
+  const [editReceiptNotes, setEditReceiptNotes] = useState('');
+  const [editReceiptDate, setEditReceiptDate] = useState('');
+
+  // Edit Fee Plan Modal state
+  const [isEditPlanOpen, setIsEditPlanOpen] = useState(false);
+  const [editableInstallments, setEditableInstallments] = useState<FeeInstallmentSchedule[]>([]);
+  const [customPlanAmount, setCustomPlanAmount] = useState<number>(15000);
+  const [customPlanInstallments, setCustomPlanInstallments] = useState<number>(1);
 
   // Initialize data
   useEffect(() => {
@@ -106,11 +148,11 @@ export function FeeCounterSection() {
   }, [shopProfile, netPayable, selectedStudent]);
 
   const handleSelectStudent = (student: Student) => {
-    setSelectedStudent(student);
+    setSelectedStudentId(student.id);
     setSearchQuery('');
   };
 
-  const handleToggleInstallment = (id: string, balance: number) => {
+  const handleToggleInstallment = (id: string, _balance: number) => {
     setSelectedInstallmentIds((prev) => {
       const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
       // update custom amount to sum of selected
@@ -125,9 +167,68 @@ export function FeeCounterSection() {
   };
 
   const handleCreateDefaultPlan = async () => {
-    if (!selectedStudent || courses.length === 0) return;
-    const course = courses[0];
-    await createFeePlanForStudent(selectedStudent, course);
+    if (!selectedStudent) return;
+    const fallbackCourse = {
+      id: 'course-custom-' + Date.now(),
+      code: 'CUSTOM',
+      name: `${selectedStudent.standard} Tuition Fee`,
+      standard: selectedStudent.standard,
+      stream: selectedStudent.stream || 'General',
+      subjects: [],
+      durationMonths: 12,
+      totalFee: Number(customPlanAmount) || 0,
+      admissionFee: 0,
+      installmentCount: Math.max(1, Number(customPlanInstallments) || 1),
+      isActive: true,
+      createdAt: new Date().toISOString()
+    };
+    await createFeePlanForStudent(selectedStudent, fallbackCourse);
+  };
+
+  const openEditReceiptModal = (receipt: FeeReceipt) => {
+    setEditingReceipt(receipt);
+    setEditReceiptMode(receipt.paymentMode);
+    setEditReceiptRef(receipt.transactionRef || '');
+    setEditReceiptNotes(receipt.notes || '');
+    setEditReceiptDate(receipt.paymentDate);
+  };
+
+  const handleSaveReceiptEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingReceipt) return;
+    await updateReceipt(editingReceipt.id, {
+      paymentMode: editReceiptMode,
+      transactionRef: editReceiptRef,
+      notes: editReceiptNotes,
+      paymentDate: editReceiptDate
+    });
+    setEditingReceipt(null);
+  };
+
+  const openEditPlanModal = () => {
+    if (!studentFeePlan) return;
+    setEditableInstallments(studentFeePlan.installments.map((i) => ({ ...i })));
+    setIsEditPlanOpen(true);
+  };
+
+  const handleSavePlanEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!studentFeePlan) return;
+    const normalized = editableInstallments.map((inst, idx) => {
+      const amount = Math.max(0, Number(inst.amount) || 0);
+      const balanceAmount = Math.max(0, amount - inst.paidAmount);
+      const status: FeeInstallmentSchedule['status'] =
+        balanceAmount === 0 && amount > 0 ? 'paid' : inst.paidAmount > 0 ? 'partial' : 'pending';
+      return {
+        ...inst,
+        installmentNumber: idx + 1,
+        amount,
+        balanceAmount,
+        status
+      };
+    });
+    await updateFeePlan(studentFeePlan.id, { installments: normalized });
+    setIsEditPlanOpen(false);
   };
 
   const handleCollectFee = async (e: React.FormEvent) => {
@@ -249,8 +350,8 @@ export function FeeCounterSection() {
                   </div>
                 </div>
                 <button
-                  onClick={() => setSelectedStudent(null)}
-                  className="text-xs text-stone-400 hover:text-stone-700 bg-stone-100 hover:bg-stone-200 px-2 py-1 rounded-md transition-colors"
+                  onClick={() => setSelectedStudentId(null)}
+                  className="text-xs text-stone-400 hover:text-stone-700 bg-stone-100 hover:bg-stone-200 px-2 py-1 rounded-md transition-colors cursor-pointer"
                 >
                   Change
                 </button>
@@ -316,16 +417,34 @@ export function FeeCounterSection() {
                           <span className="font-mono font-semibold text-gray-800">{receipt.receiptNumber}</span>
                           <span className="text-gray-400 block text-[10px]">{receipt.paymentDate}</span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-emerald-700">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-bold text-emerald-700 mr-1">
                             ₹{receipt.netReceived.toLocaleString('en-IN')}
                           </span>
                           <button
                             onClick={() => setActiveReceipt(receipt)}
-                            className="p-1 hover:bg-gray-100 rounded text-gray-500 hover:text-gray-900"
-                            title="View & Print"
+                            className="p-1 hover:bg-emerald-50 rounded text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                            title="View & Send on WhatsApp"
                           >
-                            <Printer className="w-3.5 h-3.5" />
+                            <Smartphone className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => openEditReceiptModal(receipt)}
+                            className="p-1 hover:bg-blue-50 rounded text-gray-400 hover:text-blue-600 cursor-pointer"
+                            title="Edit Receipt"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (confirm(`Delete receipt ${receipt.receiptNumber} (₹${receipt.netReceived})? This will restore the due balance.`)) {
+                                deleteReceipt(receipt.id);
+                              }
+                            }}
+                            className="p-1 hover:bg-red-50 rounded text-gray-400 hover:text-red-600 cursor-pointer"
+                            title="Delete Receipt"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -338,27 +457,66 @@ export function FeeCounterSection() {
           {/* Right Column: Fee Installment Selector & Settlement Form (8 cols) */}
           <div className="lg:col-span-8 space-y-6">
             <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-xs">
-              <h3 className="font-bold text-gray-900 text-base mb-4 flex items-center justify-between">
+              <h3 className="font-bold text-gray-900 text-base mb-4 flex flex-wrap items-center justify-between gap-2">
                 <span>Select Fee Installments to Clear</span>
                 {studentFeePlan && (
-                  <span className="text-xs font-normal text-gray-500">
-                    Plan: <strong className="text-gray-800">{studentFeePlan.courseName}</strong>
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-normal text-gray-500">
+                      Plan: <strong className="text-gray-800">{studentFeePlan.courseName}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={openEditPlanModal}
+                      className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                      title="Edit Installments or Fee Plan"
+                    >
+                      <Edit className="w-3 h-3" />
+                      Edit Plan
+                    </button>
+                  </div>
                 )}
               </h3>
 
               {!studentFeePlan ? (
-                <div className="text-center py-8 border-2 border-dashed border-gray-200 rounded-xl p-6">
-                  <AlertCircle className="w-8 h-8 text-amber-500 mx-auto mb-2" />
+                <div className="text-center py-8 border-2 border-dashed border-gray-200 rounded-xl p-6 space-y-3">
+                  <AlertCircle className="w-8 h-8 text-amber-500 mx-auto" />
                   <h4 className="font-semibold text-gray-800 text-sm">No Fee Structure Assigned Yet</h4>
-                  <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
-                    This student does not have an active fee plan. You can assign the standard course fee structure.
+                  <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                    Enter the total fee and number of installments you want for this student.
                   </p>
+                  <div className="max-w-sm mx-auto grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] text-gray-500 mb-1">Total Fee (₹)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={customPlanAmount || ''}
+                        onChange={(e) => setCustomPlanAmount(Number(e.target.value) || 0)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-center font-mono font-bold text-sm"
+                        placeholder="e.g. 12000"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-gray-500 mb-1">Installments</label>
+                      <select
+                        value={customPlanInstallments}
+                        onChange={(e) => setCustomPlanInstallments(Number(e.target.value))}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white text-xs font-semibold"
+                      >
+                        <option value={1}>1 (One-Time)</option>
+                        <option value={2}>2 Installments</option>
+                        <option value={3}>3 Installments</option>
+                        <option value={4}>4 Installments</option>
+                        <option value={6}>6 Installments</option>
+                        <option value={12}>12 (Monthly)</option>
+                      </select>
+                    </div>
+                  </div>
                   <button
                     onClick={handleCreateDefaultPlan}
-                    className="mt-4 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-medium transition-all"
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-medium transition-all cursor-pointer"
                   >
-                    Assign Standard Fee Plan
+                    Create Custom Fee Plan
                   </button>
                 </div>
               ) : (
@@ -550,8 +708,8 @@ export function FeeCounterSection() {
                         disabled={isSubmitting || netPayable <= 0}
                         className="w-full sm:w-auto px-8 py-3 bg-[#C88A35] hover:bg-[#B37929] active:scale-98 disabled:opacity-50 text-white rounded-xl font-bold shadow-md shadow-[#C88A35]/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
                       >
-                        <Receipt className="w-5 h-5" />
-                        {isSubmitting ? 'Recording Payment...' : 'Collect Fee & Print Receipt'}
+                        <Smartphone className="w-5 h-5" />
+                        {isSubmitting ? 'Recording Payment...' : 'Collect Fee & Send WhatsApp Receipt'}
                       </button>
                     </div>
                   </form>
@@ -576,13 +734,216 @@ export function FeeCounterSection() {
             {students.slice(0, 5).map((s) => (
               <button
                 key={s.id}
-                onClick={() => setSelectedStudent(s)}
-                className="px-3.5 py-2 bg-gray-50 hover:bg-emerald-50 border border-gray-200 hover:border-emerald-300 rounded-xl text-xs font-medium text-gray-700 hover:text-emerald-900 transition-all flex items-center gap-2"
+                onClick={() => setSelectedStudentId(s.id)}
+                className="px-3.5 py-2 bg-gray-50 hover:bg-emerald-50 border border-gray-200 hover:border-emerald-300 rounded-xl text-xs font-medium text-gray-700 hover:text-emerald-900 transition-all flex items-center gap-2 cursor-pointer"
               >
                 <span>{s.name}</span>
                 <span className="text-[10px] font-mono text-gray-400">({s.enrollmentNo})</span>
               </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Edit Receipt Modal */}
+      {editingReceipt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="px-5 py-4 bg-[#14213D] text-white flex items-center justify-between">
+              <h3 className="font-bold text-sm">Edit Receipt: {editingReceipt.receiptNumber}</h3>
+              <button onClick={() => setEditingReceipt(null)} className="text-stone-400 hover:text-white cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveReceiptEdit} className="p-5 space-y-3 text-xs">
+              <div>
+                <label className="block text-gray-700 font-medium mb-1">Payment Date</label>
+                <input
+                  type="date"
+                  value={editReceiptDate}
+                  onChange={(e) => setEditReceiptDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-gray-700 font-medium mb-1">Payment Mode</label>
+                <select
+                  value={editReceiptMode}
+                  onChange={(e) => setEditReceiptMode(e.target.value as FeePaymentMode)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white uppercase font-semibold"
+                >
+                  {(['upi', 'cash', 'card', 'cheque', 'netbanking'] as FeePaymentMode[]).map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-700 font-medium mb-1">Transaction Ref / UTR</label>
+                <input
+                  type="text"
+                  value={editReceiptRef}
+                  onChange={(e) => setEditReceiptRef(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-gray-700 font-medium mb-1">Notes / Remarks</label>
+                <input
+                  type="text"
+                  value={editReceiptNotes}
+                  onChange={(e) => setEditReceiptNotes(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl"
+                />
+              </div>
+              <div className="pt-3 border-t border-gray-100 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingReceipt(null)}
+                  className="px-4 py-2 border border-gray-300 rounded-xl text-gray-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold cursor-pointer"
+                >
+                  Save Receipt
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Fee Plan Modal */}
+      {isEditPlanOpen && studentFeePlan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 bg-[#14213D] text-white flex items-center justify-between">
+              <h3 className="font-bold text-sm">Edit Fee Plan: {selectedStudent?.name}</h3>
+              <button onClick={() => setIsEditPlanOpen(false)} className="text-stone-400 hover:text-white cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSavePlanEdit} className="p-5 overflow-y-auto flex-1 space-y-3 text-xs">
+              {editableInstallments.map((inst, idx) => (
+                <div key={inst.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 bg-gray-50 rounded-xl border border-gray-200">
+                  <div className="sm:col-span-5">
+                    <label className="text-[10px] text-gray-500 block">Installment Title</label>
+                    <input
+                      type="text"
+                      value={inst.title}
+                      onChange={(e) => {
+                        const next = [...editableInstallments];
+                        next[idx] = { ...next[idx], title: e.target.value };
+                        setEditableInstallments(next);
+                      }}
+                      className="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg bg-white"
+                      required
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="text-[10px] text-gray-500 block">Due Date</label>
+                    <input
+                      type="date"
+                      value={inst.dueDate}
+                      onChange={(e) => {
+                        const next = [...editableInstallments];
+                        next[idx] = { ...next[idx], dueDate: e.target.value };
+                        setEditableInstallments(next);
+                      }}
+                      className="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg bg-white"
+                      required
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="text-[10px] text-gray-500 block">Amount (₹)</label>
+                    <input
+                      type="number"
+                      min={inst.paidAmount}
+                      value={inst.amount}
+                      onChange={(e) => {
+                        const next = [...editableInstallments];
+                        next[idx] = { ...next[idx], amount: Number(e.target.value) || 0 };
+                        setEditableInstallments(next);
+                      }}
+                      className="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg bg-white font-mono font-bold"
+                      required
+                    />
+                  </div>
+                  <div className="sm:col-span-1 flex justify-end pt-3 sm:pt-0">
+                    {inst.paidAmount === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setEditableInstallments((prev) => prev.filter((_, i) => i !== idx))}
+                        className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                        title="Remove Installment"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectedStudent) return;
+                  setEditableInstallments((prev) => [
+                    ...prev,
+                    {
+                      id: `inst-${studentFeePlan.id}-${Date.now()}`,
+                      studentId: selectedStudent.id,
+                      courseId: studentFeePlan.courseId,
+                      installmentNumber: prev.length + 1,
+                      title: `Installment ${prev.length + 1}`,
+                      dueDate: new Date().toISOString().split('T')[0],
+                      amount: 0,
+                      paidAmount: 0,
+                      balanceAmount: 0,
+                      status: 'pending'
+                    }
+                  ]);
+                }}
+                className="w-full py-2 border-2 border-dashed border-gray-300 hover:border-emerald-400 text-gray-600 hover:text-emerald-700 rounded-xl font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Add Installment
+              </button>
+
+              <div className="pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (confirm('Delete this entire fee plan? Existing receipts will remain in history.')) {
+                      await deleteFeePlan(studentFeePlan.id);
+                      setIsEditPlanOpen(false);
+                    }
+                  }}
+                  className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Plan
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditPlanOpen(false)}
+                    className="px-4 py-2 border border-gray-300 rounded-xl text-gray-700 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold cursor-pointer"
+                  >
+                    Save Fee Plan
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

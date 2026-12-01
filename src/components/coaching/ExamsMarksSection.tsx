@@ -7,22 +7,19 @@ import {
   Plus,
   Trash2,
   Edit3,
-  Printer,
   Smartphone,
   X,
   FileSpreadsheet,
   Trophy,
   Sparkles
 } from 'lucide-react';
-import { useCourseStore } from '../../store/useCourseStore';
 import { useStudentStore } from '../../store/useStudentStore';
 import { useExamStore } from '../../store/useExamStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
-import { Exam, ExamScore } from '../../types';
+import { Exam, ExamScore, SUPPORTED_STANDARDS } from '../../types';
 import { sendExamScoreWhatsApp } from '../../lib/coachingWhatsApp';
 
 export function ExamsMarksSection() {
-  const { batches, loadCoursesAndBatches } = useCourseStore();
   const { students, loadStudents } = useStudentStore();
   const { exams, examScores, loadExamsAndScores, createExam, deleteExam, saveExamScores, getScoresForExam } = useExamStore();
   const { shopProfile } = useSettingsStore();
@@ -33,7 +30,7 @@ export function ExamsMarksSection() {
 
   // New Exam Form
   const [examTitle, setExamTitle] = useState('');
-  const [examBatchId, setExamBatchId] = useState('');
+  const [examStandard, setExamStandard] = useState<string>('Class 10');
   const [examSubject, setExamSubject] = useState('');
   const [examDate, setExamDate] = useState(new Date().toISOString().split('T')[0]);
   const [maxMarks, setMaxMarks] = useState(50);
@@ -46,21 +43,18 @@ export function ExamsMarksSection() {
   >({});
 
   useEffect(() => {
-    loadCoursesAndBatches();
     loadStudents();
     loadExamsAndScores();
   }, []);
 
   const handleCreateExam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!examTitle || !examBatchId || !examSubject) return;
-
-    const batch = batches.find((b) => b.id === examBatchId);
+    if (!examTitle || !examStandard || !examSubject) return;
 
     await createExam({
       title: examTitle,
-      batchId: examBatchId,
-      batchName: batch ? batch.name : 'General Batch',
+      batchId: examStandard,
+      batchName: examStandard === 'all' ? 'All Classes' : examStandard,
       subject: examSubject,
       examDate,
       maxMarks: Number(maxMarks) || 50,
@@ -75,14 +69,20 @@ export function ExamsMarksSection() {
     setSyllabus('');
   };
 
+  const getExamStudents = (exam: Exam) => {
+    return students.filter(
+      (s) => s.status === 'active' && (exam.batchId === 'all' || s.standard === exam.batchId)
+    );
+  };
+
   const openMarksEntryModal = (exam: Exam) => {
     setSelectedExamForMarks(exam);
     const existingScores = getScoresForExam(exam.id);
-    const batchStudents = students.filter((s) => s.batchIds.includes(exam.batchId));
+    const classStudents = getExamStudents(exam);
 
     const initialInputs: Record<string, { marksObtained: number; isAbsent: boolean; remarks: string }> = {};
 
-    batchStudents.forEach((student) => {
+    classStudents.forEach((student) => {
       const existing = existingScores.find((sc) => sc.studentId === student.id);
       if (existing) {
         initialInputs[student.id] = {
@@ -106,9 +106,9 @@ export function ExamsMarksSection() {
     e.preventDefault();
     if (!selectedExamForMarks) return;
 
-    const batchStudents = students.filter((s) => s.batchIds.includes(selectedExamForMarks.batchId));
+    const classStudents = getExamStudents(selectedExamForMarks);
 
-    const scoreData = batchStudents.map((s) => ({
+    const scoreData = classStudents.map((s) => ({
       studentId: s.id,
       studentName: s.name,
       rollNo: s.rollNo,
@@ -137,7 +137,7 @@ export function ExamsMarksSection() {
 
         <button
           onClick={() => {
-            setExamBatchId(batches[0]?.id || '');
+            setExamStandard('Class 10');
             setIsAddExamModalOpen(true);
           }}
           className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-xs transition-all cursor-pointer"
@@ -159,7 +159,7 @@ export function ExamsMarksSection() {
           </p>
           <button
             onClick={() => {
-              setExamBatchId(batches[0]?.id || '');
+              setExamStandard('Class 10');
               setIsAddExamModalOpen(true);
             }}
             className="mt-5 px-4 py-2.5 bg-[#C88A35] hover:bg-[#B37929] text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95"
@@ -279,15 +279,16 @@ export function ExamsMarksSection() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-gray-700 font-medium mb-1">Batch *</label>
+                  <label className="block text-gray-700 font-medium mb-1">Class / Standard *</label>
                   <select
-                    value={examBatchId}
-                    onChange={(e) => setExamBatchId(e.target.value)}
+                    value={examStandard}
+                    onChange={(e) => setExamStandard(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white"
                   >
-                    {batches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name} ({b.standard})
+                    <option value="all">All Classes</option>
+                    {SUPPORTED_STANDARDS.map((std) => (
+                      <option key={std} value={std}>
+                        {std}
                       </option>
                     ))}
                   </select>
@@ -397,8 +398,7 @@ export function ExamsMarksSection() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {students
-                      .filter((s) => s.batchIds.includes(selectedExamForMarks.batchId))
+                    {getExamStudents(selectedExamForMarks)
                       .map((student) => {
                         const isAbsent = !!marksInputs[student.id]?.isAbsent;
                         const marks = marksInputs[student.id]?.marksObtained || 0;
@@ -616,11 +616,10 @@ export function ExamsMarksSection() {
               </button>
 
               <button
-                onClick={() => window.print()}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
+                onClick={() => setSelectedScoreForReport(null)}
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold cursor-pointer"
               >
-                <Printer className="w-3.5 h-3.5" />
-                Print Report
+                Close
               </button>
             </div>
           </div>

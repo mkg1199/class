@@ -28,10 +28,200 @@ export const useStudentStore = create<StudentState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       let localStudents = await db.students.toArray();
-      const demoIds = ['stu-101', 'stu-102', 'stu-103'];
-      if (localStudents.some(s => demoIds.includes(s.id))) {
-        await db.students.bulkDelete(demoIds);
-        localStudents = await db.students.toArray();
+      if (
+        localStudents.length === 0 &&
+        typeof window !== 'undefined' &&
+        !localStorage.getItem('webrajya_demo_4_seeded')
+      ) {
+        const now = new Date().toISOString();
+        const today = now.split('T')[0];
+        const pastDate = new Date(Date.now() - 15 * 86400000).toISOString().split('T')[0];
+        const nextMonth = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+
+        const demoStudents: Student[] = [
+          {
+            id: 'demo-stu-1',
+            enrollmentNo: 'WT-2026-001',
+            rollNo: '01',
+            name: 'Aarav Sharma',
+            gender: 'male',
+            standard: 'Class 10',
+            schoolName: 'Delhi Public School',
+            board: 'CBSE',
+            fatherName: 'Rajesh Sharma',
+            parentMobile: '9876543210',
+            whatsappNumber: '9876543210',
+            joiningDate: today,
+            batchIds: [],
+            status: 'active',
+            discountScholarshipPct: 0,
+            totalFeeAssigned: 12000,
+            totalFeePaid: 6000,
+            feeBalanceDue: 6000,
+            createdAt: now,
+            updatedAt: now
+          },
+          {
+            id: 'demo-stu-2',
+            enrollmentNo: 'WT-2026-002',
+            rollNo: '02',
+            name: 'Ananya Verma',
+            gender: 'female',
+            standard: 'Class 12',
+            schoolName: 'St. Xavier High School',
+            board: 'CBSE',
+            fatherName: 'Suresh Verma',
+            parentMobile: '9826011223',
+            whatsappNumber: '9826011223',
+            joiningDate: today,
+            batchIds: [],
+            status: 'active',
+            discountScholarshipPct: 0,
+            totalFeeAssigned: 18000,
+            totalFeePaid: 18000,
+            feeBalanceDue: 0,
+            createdAt: now,
+            updatedAt: now
+          },
+          {
+            id: 'demo-stu-3',
+            enrollmentNo: 'WT-2026-003',
+            rollNo: '03',
+            name: 'Rohan Patel',
+            gender: 'male',
+            standard: 'Class 8',
+            schoolName: 'Kendriya Vidyalaya',
+            board: 'CBSE',
+            fatherName: 'Mahesh Patel',
+            parentMobile: '9755099887',
+            whatsappNumber: '9755099887',
+            joiningDate: today,
+            batchIds: [],
+            status: 'active',
+            discountScholarshipPct: 0,
+            totalFeeAssigned: 9000,
+            totalFeePaid: 3000,
+            feeBalanceDue: 6000,
+            createdAt: now,
+            updatedAt: now
+          },
+          {
+            id: 'demo-stu-4',
+            enrollmentNo: 'WT-2026-004',
+            rollNo: '04',
+            name: 'Kiara Gupta',
+            gender: 'female',
+            standard: 'Class 5',
+            schoolName: 'Carmel Convent School',
+            board: 'ICSE',
+            fatherName: 'Vikram Gupta',
+            parentMobile: '9981234567',
+            whatsappNumber: '9981234567',
+            joiningDate: today,
+            batchIds: [],
+            status: 'active',
+            discountScholarshipPct: 0,
+            totalFeeAssigned: 6000,
+            totalFeePaid: 0,
+            feeBalanceDue: 6000,
+            createdAt: now,
+            updatedAt: now
+          }
+        ];
+
+        await db.students.bulkPut(demoStudents);
+        await db.feePlans.bulkPut([
+          {
+            id: 'demo-plan-1',
+            studentId: 'demo-stu-1',
+            studentName: 'Aarav Sharma',
+            enrollmentNo: 'WT-2026-001',
+            courseId: 'custom-1',
+            courseName: 'Class 10 Tuition Fee',
+            standard: 'Class 10',
+            totalBaseFee: 12000,
+            scholarshipDiscountAmount: 0,
+            netFeePayable: 12000,
+            admissionFee: 0,
+            installments: [
+              { id: 'inst-d1-1', studentId: 'demo-stu-1', courseId: 'custom-1', installmentNumber: 1, title: '1st Installment', dueDate: pastDate, amount: 6000, paidAmount: 6000, balanceAmount: 0, status: 'paid', lastPaymentDate: today },
+              { id: 'inst-d1-2', studentId: 'demo-stu-1', courseId: 'custom-1', installmentNumber: 2, title: '2nd Installment', dueDate: nextMonth, amount: 6000, paidAmount: 0, balanceAmount: 6000, status: 'pending' }
+            ],
+            totalPaid: 6000,
+            balanceDue: 6000,
+            status: 'partial',
+            academicYear: '2026-2027',
+            createdAt: now
+          },
+          {
+            id: 'demo-plan-2',
+            studentId: 'demo-stu-2',
+            studentName: 'Ananya Verma',
+            enrollmentNo: 'WT-2026-002',
+            courseId: 'custom-2',
+            courseName: 'Class 12 Tuition Fee',
+            standard: 'Class 12',
+            totalBaseFee: 18000,
+            scholarshipDiscountAmount: 0,
+            netFeePayable: 18000,
+            admissionFee: 0,
+            installments: [
+              { id: 'inst-d2-1', studentId: 'demo-stu-2', courseId: 'custom-2', installmentNumber: 1, title: 'Full Annual Fee', dueDate: today, amount: 18000, paidAmount: 18000, balanceAmount: 0, status: 'paid', lastPaymentDate: today }
+            ],
+            totalPaid: 18000,
+            balanceDue: 0,
+            status: 'paid',
+            academicYear: '2026-2027',
+            createdAt: now
+          },
+          {
+            id: 'demo-plan-3',
+            studentId: 'demo-stu-3',
+            studentName: 'Rohan Patel',
+            enrollmentNo: 'WT-2026-003',
+            courseId: 'custom-3',
+            courseName: 'Class 8 Tuition Fee',
+            standard: 'Class 8',
+            totalBaseFee: 9000,
+            scholarshipDiscountAmount: 0,
+            netFeePayable: 9000,
+            admissionFee: 0,
+            installments: [
+              { id: 'inst-d3-1', studentId: 'demo-stu-3', courseId: 'custom-3', installmentNumber: 1, title: '1st Installment', dueDate: pastDate, amount: 3000, paidAmount: 3000, balanceAmount: 0, status: 'paid', lastPaymentDate: pastDate },
+              { id: 'inst-d3-2', studentId: 'demo-stu-3', courseId: 'custom-3', installmentNumber: 2, title: '2nd Installment (Overdue)', dueDate: pastDate, amount: 3000, paidAmount: 0, balanceAmount: 3000, status: 'pending' },
+              { id: 'inst-d3-3', studentId: 'demo-stu-3', courseId: 'custom-3', installmentNumber: 3, title: '3rd Installment', dueDate: nextMonth, amount: 3000, paidAmount: 0, balanceAmount: 3000, status: 'pending' }
+            ],
+            totalPaid: 3000,
+            balanceDue: 6000,
+            status: 'partial',
+            academicYear: '2026-2027',
+            createdAt: now
+          },
+          {
+            id: 'demo-plan-4',
+            studentId: 'demo-stu-4',
+            studentName: 'Kiara Gupta',
+            enrollmentNo: 'WT-2026-004',
+            courseId: 'custom-4',
+            courseName: 'Class 5 Tuition Fee',
+            standard: 'Class 5',
+            totalBaseFee: 6000,
+            scholarshipDiscountAmount: 0,
+            netFeePayable: 6000,
+            admissionFee: 0,
+            installments: [
+              { id: 'inst-d4-1', studentId: 'demo-stu-4', courseId: 'custom-4', installmentNumber: 1, title: '1st Installment', dueDate: today, amount: 3000, paidAmount: 0, balanceAmount: 3000, status: 'pending' },
+              { id: 'inst-d4-2', studentId: 'demo-stu-4', courseId: 'custom-4', installmentNumber: 2, title: '2nd Installment', dueDate: nextMonth, amount: 3000, paidAmount: 0, balanceAmount: 3000, status: 'pending' }
+            ],
+            totalPaid: 0,
+            balanceDue: 6000,
+            status: 'pending',
+            academicYear: '2026-2027',
+            createdAt: now
+          }
+        ]);
+        localStorage.setItem('webrajya_demo_4_seeded', 'true');
+        localStudents = demoStudents;
       }
       set({
         students: localStudents.sort((a, b) => a.name.localeCompare(b.name)),
@@ -46,9 +236,16 @@ export const useStudentStore = create<StudentState>((set, get) => ({
   generateNextEnrollmentNo: async () => {
     const students = get().students;
     const year = new Date().getFullYear();
-    const count = students.length + 1;
-    const padded = String(count).padStart(3, '0');
-    return `WT-${year}-${padded}`;
+    const prefix = `WT-${year}-`;
+    let maxNum = 0;
+    for (const s of students) {
+      if (s.enrollmentNo?.startsWith(prefix)) {
+        const num = parseInt(s.enrollmentNo.slice(prefix.length), 10);
+        if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+      }
+    }
+    const padded = String(maxNum + 1).padStart(3, '0');
+    return `${prefix}${padded}`;
   },
 
   addStudent: async (studentData) => {
@@ -94,6 +291,10 @@ export const useStudentStore = create<StudentState>((set, get) => ({
 
   deleteStudent: async (id) => {
     await db.students.delete(id);
+    try {
+      await db.feePlans.filter((p) => p.studentId === id).delete();
+      await db.attendance.filter((a) => a.studentId === id).delete();
+    } catch (_) {}
     set((state) => ({
       students: state.students.filter((s) => s.id !== id)
     }));

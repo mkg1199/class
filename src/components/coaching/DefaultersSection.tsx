@@ -190,6 +190,16 @@ export function DefaultersSection({ onNavigateToFeeCounter }: DefaultersSectionP
 
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-2">
+                          {onNavigateToFeeCounter && (
+                            <button
+                              onClick={() => onNavigateToFeeCounter(student.id)}
+                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                              title="Collect Fee Now"
+                            >
+                              <Receipt className="w-3.5 h-3.5" />
+                              Collect Fee
+                            </button>
+                          )}
                           <button
                             onClick={() => handleSendReminder(student, overdueAmount, firstOverdueInst?.dueDate)}
                             className="px-3 py-1.5 bg-[#FAF7F0] hover:bg-[#F2EDE4] text-[#C88A35] border border-[#E5E1DA] rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"

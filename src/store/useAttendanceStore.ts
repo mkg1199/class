@@ -32,6 +32,7 @@ interface AttendanceState {
     percentage: number;
   };
   markParentAlertSent: (recordId: string) => Promise<void>;
+  deleteBatchAttendanceForDate: (batchId: string, date: string) => Promise<void>;
 }
 
 export const useAttendanceStore = create<AttendanceState>((set, get) => ({
@@ -110,5 +111,17 @@ export const useAttendanceStore = create<AttendanceState>((set, get) => ({
     set((state) => ({
       attendanceRecords: state.attendanceRecords.map((r) => (r.id === recordId ? updated : r))
     }));
+  },
+
+  deleteBatchAttendanceForDate: async (batchId, date) => {
+    const toDelete = get().attendanceRecords
+      .filter((r) => r.batchId === batchId && r.date === date)
+      .map((r) => r.id);
+    if (toDelete.length > 0) {
+      await db.attendance.bulkDelete(toDelete);
+      set((state) => ({
+        attendanceRecords: state.attendanceRecords.filter((r) => !(r.batchId === batchId && r.date === date))
+      }));
+    }
   }
 }));

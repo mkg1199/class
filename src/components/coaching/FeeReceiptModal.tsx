@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { X, Printer, Share2, CheckCircle2, Download, Smartphone } from 'lucide-react';
+import React from 'react';
+import { X, Smartphone } from 'lucide-react';
 import { FeeReceipt, ShopProfile } from '../../types';
 import { sendFeeReceiptWhatsApp } from '../../lib/coachingWhatsApp';
 
@@ -10,13 +10,6 @@ interface FeeReceiptModalProps {
 }
 
 export function FeeReceiptModal({ receipt, profile, onClose }: FeeReceiptModalProps) {
-  const [printFormat, setPrintFormat] = useState<'a5' | 'thermal'>('a5');
-  const printRef = useRef<HTMLDivElement>(null);
-
-  const handlePrint = () => {
-    window.print();
-  };
-
   const handleWhatsAppShare = () => {
     sendFeeReceiptWhatsApp(receipt, profile);
   };
@@ -37,41 +30,18 @@ export function FeeReceiptModal({ receipt, profile, onClose }: FeeReceiptModalPr
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="bg-[#0A1220] p-1 rounded-lg flex text-xs">
-              <button
-                onClick={() => setPrintFormat('a5')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-all ${
-                  printFormat === 'a5' ? 'bg-[#C88A35] text-[#14213D] font-bold shadow-xs' : 'text-stone-400 hover:text-white'
-                }`}
-              >
-                A4 / A5
-              </button>
-              <button
-                onClick={() => setPrintFormat('thermal')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-all ${
-                  printFormat === 'thermal' ? 'bg-[#C88A35] text-[#14213D] font-bold shadow-xs' : 'text-stone-400 hover:text-white'
-                }`}
-              >
-                80mm Thermal
-              </button>
-            </div>
             <button
               onClick={onClose}
-              className="p-2 text-stone-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+              className="p-2 text-stone-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Printable View Area */}
+        {/* Digital Receipt View Area */}
         <div className="p-6 overflow-y-auto flex-1 bg-[#F5F2EB] flex justify-center">
-          {printFormat === 'a5' ? (
-            /* A4/A5 Official Receipt Format */
-            <div
-              ref={printRef}
-              className="bg-white border border-[#E5E1DA] rounded-xl p-8 max-w-xl w-full shadow-sm text-stone-800 printable-receipt"
-            >
+          <div className="bg-white border border-[#E5E1DA] rounded-xl p-8 max-w-xl w-full shadow-sm text-stone-800">
               {/* Institute Header */}
               <div className="text-center pb-4 border-b-2 border-[#C88A35]">
                 <h1 className="text-2xl font-black tracking-tight text-[#14213D] uppercase">
@@ -199,94 +169,24 @@ export function FeeReceiptModal({ receipt, profile, onClose }: FeeReceiptModalPr
                 </div>
               </div>
             </div>
-          ) : (
-            /* 80mm Thermal Receipt Format */
-            <div className="bg-white border border-gray-300 rounded-lg p-4 w-72 shadow-sm font-mono text-xs text-black printable-thermal">
-              <div className="text-center pb-2 border-b border-dashed border-black">
-                <h2 className="font-bold text-sm uppercase">
-                  {profile.shopName && !profile.shopName.toLowerCase().includes('retail') ? profile.shopName : 'WebRajya Tuition'}
-                </h2>
-                <p className="text-[10px]">{profile.phone}</p>
-                <p className="text-[10px] uppercase font-bold mt-1">FEE PAYMENT RECEIPT</p>
-              </div>
-
-              <div className="py-2 border-b border-dashed border-black text-[11px] space-y-1">
-                <div className="flex justify-between">
-                  <span>Rec No:</span>
-                  <span className="font-bold">{receipt.receiptNumber}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Date:</span>
-                  <span>{receipt.paymentDate}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Student:</span>
-                  <span className="font-bold truncate max-w-[150px]">{receipt.studentName}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>ID No:</span>
-                  <span>{receipt.enrollmentNo}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Class:</span>
-                  <span>{receipt.standard}</span>
-                </div>
-              </div>
-
-              <div className="py-2 border-b border-dashed border-black space-y-1">
-                <div className="font-bold text-[10px]">INSTALLMENTS PAID:</div>
-                {receipt.installmentTitles.map((t, i) => (
-                  <div key={i} className="text-[10px] flex justify-between">
-                    <span className="truncate max-w-[160px]">• {t}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between pt-1 border-t border-dotted border-black font-bold text-sm">
-                  <span>PAID:</span>
-                  <span>₹{receipt.netReceived.toLocaleString('en-IN')}</span>
-                </div>
-                <div className="flex justify-between text-[11px]">
-                  <span>Mode:</span>
-                  <span className="uppercase">{receipt.paymentMode}</span>
-                </div>
-                <div className="flex justify-between text-[11px]">
-                  <span>Balance Due:</span>
-                  <span>₹{receipt.balanceRemaining.toLocaleString('en-IN')}</span>
-                </div>
-              </div>
-
-              <div className="text-center pt-3 text-[10px] text-gray-600">
-                <p>Fees once paid is non-refundable.</p>
-                <p className="mt-1">*** THANK YOU ***</p>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Action Buttons Footer */}
         <div className="p-3 sm:p-4 bg-white border-t border-gray-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           <button
             onClick={handleWhatsAppShare}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-medium shadow-xs transition-all text-xs sm:text-sm active:scale-98 cursor-pointer"
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-sm transition-all text-xs sm:text-sm active:scale-98 cursor-pointer"
           >
             <Smartphone className="w-4 h-4" />
-            Send to Parent WhatsApp
+            Send Receipt on WhatsApp
           </button>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrint}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-semibold shadow-sm transition-all text-xs sm:text-sm active:scale-98 cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              Print Receipt
-            </button>
-            <button
-              onClick={onClose}
-              className="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-all text-xs sm:text-sm active:scale-98 cursor-pointer"
-            >
-              Close
-            </button>
-          </div>
+          <button
+            onClick={onClose}
+            className="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-all text-xs sm:text-sm active:scale-98 cursor-pointer"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>

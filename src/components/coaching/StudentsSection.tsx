@@ -18,18 +18,23 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
-  Printer
+  ArrowLeft,
+  ExternalLink,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { useStudentStore } from '../../store/useStudentStore';
-import { useCourseStore } from '../../store/useCourseStore';
 import { useFeeStore } from '../../store/useFeeStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { Student, Gender, AcademicBoard, SUPPORTED_STANDARDS } from '../../types';
 
-export function StudentsSection() {
+interface StudentsSectionProps {
+  onNavigateToFeeCounter?: (studentId: string) => void;
+}
+
+export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps) {
   const { students, loadStudents, addStudent, updateStudent, deleteStudent, generateNextEnrollmentNo } = useStudentStore();
-  const { courses, batches, loadCoursesAndBatches } = useCourseStore();
-  const { createFeePlanForStudent } = useFeeStore();
+  const { createFeePlanForStudent, loadFeeData } = useFeeStore();
   const { shopProfile } = useSettingsStore();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -57,33 +62,68 @@ export function StudentsSection() {
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
-  const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
-  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [scholarshipPct, setScholarshipPct] = useState<number>(0);
   const [scholarshipReason, setScholarshipReason] = useState<string>('');
+  const [studentStatus, setStudentStatus] = useState<'active' | 'inactive'>('active');
+  const [manualTotalFee, setManualTotalFee] = useState<number>(0);
+  const [customInstallments, setCustomInstallments] = useState<number>(1);
+  const [showMoreDetails, setShowMoreDetails] = useState<boolean>(false);
 
   useEffect(() => {
     loadStudents();
-    loadCoursesAndBatches();
+    if (typeof window !== 'undefined' && window.location.search.includes('new_student=1')) {
+      openNewAdmission();
+    }
   }, []);
 
   const openNewAdmission = async () => {
     const nextNo = await generateNextEnrollmentNo();
+    setEditingStudent(null);
     setEnrollmentNo(nextNo);
     setName('');
     setRollNo('');
     setGender('male');
     setDob('');
+    setBloodGroup('B+');
+    setStandard('Class 10');
+    setStream('General');
     setSchoolName('');
+    setBoard('CBSE');
     setFatherName('');
     setParentMobile('');
     setWhatsappNumber('');
     setEmail('');
     setAddress('');
-    setSelectedBatchIds([]);
-    setSelectedCourseId(courses[0]?.id || '');
     setScholarshipPct(0);
     setScholarshipReason('');
+    setStudentStatus('active');
+    setManualTotalFee(0);
+    setCustomInstallments(1);
+    setIsAdmissionModalOpen(true);
+  };
+
+  const openEditStudent = (student: Student) => {
+    setEditingStudent(student);
+    setEnrollmentNo(student.enrollmentNo || '');
+    setName(student.name || '');
+    setRollNo(student.rollNo || '');
+    setGender(student.gender || 'male');
+    setDob(student.dob || '');
+    setBloodGroup(student.bloodGroup || 'B+');
+    setStandard(student.standard || 'Class 10');
+    setStream(student.stream || 'General');
+    setSchoolName(student.schoolName || '');
+    setBoard((student.board as AcademicBoard) || 'CBSE');
+    setFatherName(student.fatherName || '');
+    setParentMobile(student.parentMobile || '');
+    setWhatsappNumber(student.whatsappNumber || '');
+    setEmail(student.email || '');
+    setAddress(student.address || '');
+    setScholarshipPct(student.discountScholarshipPct || 0);
+    setScholarshipReason('');
+    setStudentStatus(student.status === 'inactive' ? 'inactive' : 'active');
+    setManualTotalFee(student.totalFeeAssigned || 0);
+    setCustomInstallments(1);
     setIsAdmissionModalOpen(true);
   };
 
@@ -92,10 +132,35 @@ export function StudentsSection() {
     if (!name || !parentMobile || !standard) return;
 
     try {
-      const selectedCourse = courses.find((c) => c.id === selectedCourseId) || courses[0];
-      const totalBaseFee = selectedCourse ? selectedCourse.totalFee : 0;
-      const discount = Math.round((totalBaseFee * scholarshipPct) / 100);
-      const netAssigned = totalBaseFee - discount;
+      const baseFee = Math.max(0, Number(manualTotalFee) || 0);
+      const discount = Math.round((baseFee * scholarshipPct) / 100);
+      const netAssigned = Math.max(0, baseFee - discount);
+
+      if (editingStudent) {
+        await updateStudent(editingStudent.id, {
+          enrollmentNo,
+          name,
+          rollNo,
+          gender,
+          dob,
+          bloodGroup,
+          standard,
+          stream,
+          schoolName,
+          board,
+          fatherName,
+          parentMobile,
+          whatsappNumber: whatsappNumber || parentMobile,
+          email,
+          address,
+          status: studentStatus,
+          discountScholarshipPct: scholarshipPct,
+          totalFeeAssigned: netAssigned
+        });
+        setEditingStudent(null);
+        setIsAdmissionModalOpen(false);
+        return;
+      }
 
       const newStudent = await addStudent({
         enrollmentNo,
@@ -114,7 +179,7 @@ export function StudentsSection() {
         email,
         address,
         joiningDate: new Date().toISOString().split('T')[0],
-        batchIds: selectedBatchIds,
+        batchIds: [],
         status: 'active',
         discountScholarshipPct: scholarshipPct,
         totalFeeAssigned: netAssigned,
@@ -122,14 +187,32 @@ export function StudentsSection() {
         feeBalanceDue: netAssigned
       });
 
-      // Automatically create their fee plan if course selected
-      if (selectedCourse) {
-        await createFeePlanForStudent(newStudent, selectedCourse, scholarshipPct, scholarshipReason);
+      // Automatically create custom fee plan if user entered a fee > 0
+      if (baseFee > 0) {
+        await createFeePlanForStudent(
+          newStudent,
+          {
+            id: 'custom-' + Date.now(),
+            code: 'CUSTOM',
+            name: `${standard} Tuition Fee`,
+            standard,
+            stream,
+            subjects: [],
+            durationMonths: 12,
+            totalFee: baseFee,
+            admissionFee: 0,
+            installmentCount: Math.max(1, Number(customInstallments) || 1),
+            isActive: true,
+            createdAt: new Date().toISOString()
+          },
+          scholarshipPct,
+          scholarshipReason
+        );
       }
 
       setIsAdmissionModalOpen(false);
     } catch (err: any) {
-      alert('Error admitting student: ' + err?.message);
+      alert('Error saving student: ' + err?.message);
     }
   };
 
@@ -152,6 +235,309 @@ export function StudentsSection() {
   const allStandards = useMemo(() => {
     return [...SUPPORTED_STANDARDS];
   }, []);
+
+  if (isAdmissionModalOpen) {
+    const netPayablePreview = Math.max(
+      0,
+      manualTotalFee - Math.round((manualTotalFee * scholarshipPct) / 100)
+    );
+
+    return (
+      <div className="max-w-3xl mx-auto space-y-4">
+        {/* Top Bar: Back + Pop Out Separate Window */}
+        <div className="bg-white rounded-2xl border border-stone-200/80 px-5 py-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setIsAdmissionModalOpen(false);
+                setEditingStudent(null);
+              }}
+              className="px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back
+            </button>
+            <div>
+              <h1 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
+                {editingStudent ? (
+                  <Edit className="w-4 h-4 text-[#C88A35]" />
+                ) : (
+                  <UserPlus className="w-4 h-4 text-[#C88A35]" />
+                )}
+                {editingStudent ? `Edit Student: ${editingStudent.name}` : 'New Student Admission'}
+              </h1>
+              <p className="text-[11px] text-stone-500">
+                Simple inline form • Class LKG to Class 12
+              </p>
+            </div>
+          </div>
+
+          {!editingStudent && (
+            <button
+              type="button"
+              onClick={() => {
+                const url = `${window.location.origin}${window.location.pathname}?new_student=1#students`;
+                window.open(url, '_blank', 'width=880,height=740,noopener,noreferrer');
+              }}
+              className="px-3 py-1.5 bg-[#14213D] hover:bg-[#1E3158] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              title="Open Admission Form in a Separate Browser Window"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-[#E0A96D]" />
+              Open Separate Window
+            </button>
+          )}
+        </div>
+
+        {/* Simple Inline Form */}
+        <form
+          onSubmit={handleAdmissionSubmit}
+          className="bg-white rounded-2xl border border-stone-200/80 p-5 sm:p-6 shadow-xs space-y-4 text-xs"
+        >
+          {/* Row 1: Student Name */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
+            <label className="sm:col-span-4 font-semibold text-stone-700">
+              Student Full Name *
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Aarav Sharma"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="sm:col-span-8 px-3.5 py-2.5 border border-stone-300 rounded-xl text-sm text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/30 focus:border-[#C88A35]"
+              required
+              autoFocus
+            />
+          </div>
+
+          {/* Row 2: Class / Standard */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
+            <label className="sm:col-span-4 font-semibold text-stone-700">
+              Class / Standard *
+            </label>
+            <select
+              value={standard}
+              onChange={(e) => setStandard(e.target.value)}
+              className="sm:col-span-8 px-3.5 py-2.5 border border-stone-300 rounded-xl bg-white text-sm text-stone-900 font-medium focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/30 focus:border-[#C88A35]"
+              required
+            >
+              {SUPPORTED_STANDARDS.map((std) => (
+                <option key={std} value={std}>
+                  {std}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Row 3: Parent Mobile / WhatsApp */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
+            <label className="sm:col-span-4 font-semibold text-stone-700">
+              Parent Mobile / WhatsApp *
+            </label>
+            <input
+              type="tel"
+              placeholder="10-digit mobile number"
+              value={parentMobile}
+              onChange={(e) => setParentMobile(e.target.value)}
+              className="sm:col-span-8 px-3.5 py-2.5 border border-stone-300 rounded-xl font-mono text-sm text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/30 focus:border-[#C88A35]"
+              required
+            />
+          </div>
+
+          {/* Row 4: Total Fee & Installments */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
+            <label className="sm:col-span-4 font-semibold text-stone-700">
+              Total Fee (₹) & Installments
+            </label>
+            <div className="sm:col-span-8 grid grid-cols-2 gap-2.5">
+              <input
+                type="number"
+                min={0}
+                placeholder="Fee amount (₹)"
+                value={manualTotalFee || ''}
+                onChange={(e) => setManualTotalFee(Number(e.target.value) || 0)}
+                className="px-3.5 py-2.5 border border-stone-300 rounded-xl font-mono font-bold text-sm text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/30 focus:border-[#C88A35]"
+              />
+              {!editingStudent ? (
+                <select
+                  value={customInstallments}
+                  onChange={(e) => setCustomInstallments(Number(e.target.value))}
+                  className="px-3 py-2.5 border border-stone-300 rounded-xl bg-white text-xs font-semibold text-stone-800"
+                >
+                  <option value={1}>1 (One-Time)</option>
+                  <option value={2}>2 Installments</option>
+                  <option value={3}>3 Installments</option>
+                  <option value={4}>4 Installments</option>
+                  <option value={6}>6 Installments</option>
+                  <option value={12}>12 (Monthly)</option>
+                </select>
+              ) : (
+                <select
+                  value={studentStatus}
+                  onChange={(e) => setStudentStatus(e.target.value as 'active' | 'inactive')}
+                  className="px-3 py-2.5 border border-stone-300 rounded-xl bg-white text-xs font-semibold text-stone-800"
+                >
+                  <option value="active">Status: Active</option>
+                  <option value="inactive">Status: Inactive</option>
+                </select>
+              )}
+            </div>
+          </div>
+
+          {manualTotalFee > 0 && (
+            <div className="sm:ml-[33.333%] p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs">
+              <span className="text-emerald-800 font-medium">Net Payable Fee:</span>
+              <span className="font-mono font-bold text-emerald-900 text-sm">
+                ₹{netPayablePreview.toLocaleString('en-IN')}
+              </span>
+            </div>
+          )}
+
+          {/* Optional Details Toggle */}
+          <div className="pt-2 border-t border-stone-100">
+            <button
+              type="button"
+              onClick={() => setShowMoreDetails((prev) => !prev)}
+              className="text-xs font-semibold text-[#C88A35] hover:text-[#B37929] flex items-center gap-1 cursor-pointer"
+            >
+              {showMoreDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              {showMoreDetails ? 'Hide Optional Details' : 'More Details (Optional: Roll No, Father Name, Discount, Address...)'}
+            </button>
+
+            {showMoreDetails && (
+              <div className="mt-4 space-y-3 pt-3 border-t border-stone-100">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-stone-600 font-medium mb-1">Enrollment ID</label>
+                    <input
+                      type="text"
+                      value={enrollmentNo}
+                      onChange={(e) => setEnrollmentNo(e.target.value)}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-xl font-mono bg-stone-50"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-stone-600 font-medium mb-1">Roll Number</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 01"
+                      value={rollNo}
+                      onChange={(e) => setRollNo(e.target.value)}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-xl font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-stone-600 font-medium mb-1">Concession (%)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={scholarshipPct}
+                      onChange={(e) => setScholarshipPct(Number(e.target.value) || 0)}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-xl font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-stone-600 font-medium mb-1">Father / Guardian</label>
+                    <input
+                      type="text"
+                      placeholder="Father's name"
+                      value={fatherName}
+                      onChange={(e) => setFatherName(e.target.value)}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-stone-600 font-medium mb-1">School Name</label>
+                    <input
+                      type="text"
+                      placeholder="School name"
+                      value={schoolName}
+                      onChange={(e) => setSchoolName(e.target.value)}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-stone-600 font-medium mb-1">Gender</label>
+                    <select
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value as Gender)}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-xl bg-white"
+                    >
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-stone-600 font-medium mb-1">Board</label>
+                    <select
+                      value={board}
+                      onChange={(e) => setBoard(e.target.value as AcademicBoard)}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-xl bg-white"
+                    >
+                      <option value="CBSE">CBSE</option>
+                      <option value="ICSE">ICSE</option>
+                      <option value="State Board">State Board</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-stone-600 font-medium mb-1">Date of Birth</label>
+                    <input
+                      type="date"
+                      value={dob}
+                      onChange={(e) => setDob(e.target.value)}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-stone-600 font-medium mb-1">WhatsApp (if different)</label>
+                    <input
+                      type="tel"
+                      placeholder="Defaults to mobile"
+                      value={whatsappNumber}
+                      onChange={(e) => setWhatsappNumber(e.target.value)}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-xl font-mono"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="block text-stone-600 font-medium mb-1">Address</label>
+                    <input
+                      type="text"
+                      placeholder="House No, Street, Area, City"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-xl"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="pt-4 border-t border-stone-100 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setIsAdmissionModalOpen(false);
+                setEditingStudent(null);
+              }}
+              className="px-4 py-2.5 border border-stone-300 rounded-xl text-stone-700 hover:bg-stone-50 font-medium cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-xs cursor-pointer"
+            >
+              {editingStudent ? 'Save Changes' : 'Confirm Admission'}
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -295,6 +681,36 @@ export function StudentsSection() {
                     ID Card
                   </button>
                 </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {onNavigateToFeeCounter && (
+                    <button
+                      onClick={() => onNavigateToFeeCounter(student.id)}
+                      className="py-2 bg-[#FAF7F0] hover:bg-[#F2EDE4] text-[#C88A35] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border border-[#E5E1DA]"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      Collect Fee
+                    </button>
+                  )}
+                  <button
+                    onClick={() => openEditStudent(student)}
+                    className="py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border border-blue-200"
+                  >
+                    <Edit className="w-3.5 h-3.5" />
+                    Edit
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (confirm(`Are you sure you want to delete student ${student.name}?`)) {
+                        await deleteStudent(student.id);
+                        await loadFeeData();
+                      }
+                    }}
+                    className="py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border border-red-200"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete
+                  </button>
+                </div>
               </div>
             );
           })
@@ -388,31 +804,54 @@ export function StudentsSection() {
 
                     {/* Status */}
                     <td className="py-3.5 px-3">
-                      <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-md uppercase ${
+                      <button
+                        onClick={() =>
+                          updateStudent(student.id, {
+                            status: student.status === 'active' ? 'inactive' : 'active'
+                          })
+                        }
+                        title="Click to toggle Active / Inactive"
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-md uppercase cursor-pointer transition-colors ${
                           student.status === 'active'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-stone-100 text-stone-600'
+                            ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                            : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                         }`}
                       >
                         {student.status}
-                      </span>
+                      </button>
                     </td>
 
                     {/* Actions */}
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {onNavigateToFeeCounter && (
+                          <button
+                            onClick={() => onNavigateToFeeCounter(student.id)}
+                            className="p-1.5 hover:bg-emerald-50 text-emerald-700 rounded-lg transition-colors cursor-pointer"
+                            title="Collect Fee"
+                          >
+                            <CreditCard className="w-4 h-4" />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => openEditStudent(student)}
+                          className="p-1.5 hover:bg-blue-50 text-blue-600 rounded-lg transition-colors cursor-pointer"
+                          title="Edit Student Details"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => setSelectedStudentForIdCard(student)}
                           className="p-1.5 hover:bg-[#FAF7F0] text-[#C88A35] rounded-lg transition-colors cursor-pointer"
-                          title="Print Student ID Card"
+                          title="View Student ID Card"
                         >
                           <IdCard className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => {
+                          onClick={async () => {
                             if (confirm(`Are you sure you want to delete student ${student.name}?`)) {
-                              deleteStudent(student.id);
+                              await deleteStudent(student.id);
+                              await loadFeeData();
                             }
                           }}
                           className="p-1.5 hover:bg-red-50 text-red-500 rounded-lg transition-colors cursor-pointer"
@@ -429,226 +868,6 @@ export function StudentsSection() {
           </table>
         </div>
       </div>
-
-      {/* NEW ADMISSION MODAL */}
-      {isAdmissionModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 border-b border-[#0A1220] flex items-center justify-between bg-[#14213D] text-white">
-              <div className="flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-[#E0A96D]" />
-                <h3 className="font-bold text-base">New Student Admission</h3>
-              </div>
-              <button
-                onClick={() => setIsAdmissionModalOpen(false)}
-                className="text-stone-400 hover:text-white p-1 rounded-lg cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleAdmissionSubmit} className="p-6 overflow-y-auto flex-1 space-y-5 text-xs">
-              {/* Section 1: Academic & Identification */}
-              <div>
-                <h4 className="font-bold text-gray-900 uppercase tracking-wider text-[11px] mb-3 border-b border-gray-200 pb-1">
-                  1. Academic Details & ID
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">Enrollment ID *</label>
-                    <input
-                      type="text"
-                      value={enrollmentNo}
-                      onChange={(e) => setEnrollmentNo(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono font-bold bg-gray-50 text-gray-800"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">Standard / Class *</label>
-                    <select
-                      value={standard}
-                      onChange={(e) => setStandard(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white text-gray-800"
-                    >
-                      {SUPPORTED_STANDARDS.map((std) => (
-                        <option key={std} value={std}>
-                          {std}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">Roll Number</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 01"
-                      value={rollNo}
-                      onChange={(e) => setRollNo(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono text-gray-800"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 2: Student Personal Info */}
-              <div>
-                <h4 className="font-bold text-gray-900 uppercase tracking-wider text-[11px] mb-3 border-b border-gray-200 pb-1">
-                  2. Student Personal Information
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <label className="block text-gray-700 font-medium mb-1">Student Full Name *</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Aarav Sharma"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-gray-800"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">Gender</label>
-                    <select
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value as Gender)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white text-gray-800"
-                    >
-                      <option value="male">Male</option>
-                      <option value="female">Female</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">School Name</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. DPS School"
-                      value={schoolName}
-                      onChange={(e) => setSchoolName(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-gray-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">Board</label>
-                    <select
-                      value={board}
-                      onChange={(e) => setBoard(e.target.value as AcademicBoard)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white text-gray-800"
-                    >
-                      <option value="CBSE">CBSE</option>
-                      <option value="ICSE">ICSE</option>
-                      <option value="State Board">State Board</option>
-                      <option value="Other">Other</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">Blood Group</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. B+"
-                      value={bloodGroup}
-                      onChange={(e) => setBloodGroup(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-gray-800"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 3: Parent & Communication */}
-              <div>
-                <h4 className="font-bold text-gray-900 uppercase tracking-wider text-[11px] mb-3 border-b border-gray-200 pb-1">
-                  3. Parent & Contact Details
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">Father / Guardian Name</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Rajesh Sharma"
-                      value={fatherName}
-                      onChange={(e) => setFatherName(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-gray-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">Parent Mobile *</label>
-                    <input
-                      type="tel"
-                      placeholder="10-digit mobile"
-                      value={parentMobile}
-                      onChange={(e) => setParentMobile(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono text-gray-800"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">WhatsApp Number</label>
-                    <input
-                      type="tel"
-                      placeholder="Defaults to parent mobile"
-                      value={whatsappNumber}
-                      onChange={(e) => setWhatsappNumber(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono text-gray-800"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 4: Course, Batch & Fee Plan */}
-              <div>
-                <h4 className="font-bold text-gray-900 uppercase tracking-wider text-[11px] mb-3 border-b border-gray-200 pb-1">
-                  4. Course & Fee Allocation
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">Enrolling Course</label>
-                    <select
-                      value={selectedCourseId}
-                      onChange={(e) => setSelectedCourseId(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-white text-gray-800"
-                    >
-                      {courses.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} (₹{c.totalFee.toLocaleString('en-IN')})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-gray-700 font-medium mb-1">Scholarship / Merit Concession (%)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={scholarshipPct}
-                      onChange={(e) => setScholarshipPct(Number(e.target.value) || 0)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono text-gray-800"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-gray-100 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsAdmissionModalOpen(false)}
-                  className="px-4 py-2 border border-gray-300 rounded-xl text-gray-700 hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-xs"
-                >
-                  Confirm Admission
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* STUDENT ID CARD MODAL */}
       {selectedStudentForIdCard && (
@@ -716,11 +935,10 @@ export function StudentsSection() {
 
             <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => window.print()}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
+                onClick={() => setSelectedStudentForIdCard(null)}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold cursor-pointer"
               >
-                <Printer className="w-3.5 h-3.5" />
-                Print ID Card
+                Close
               </button>
             </div>
           </div>
