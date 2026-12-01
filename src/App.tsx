@@ -143,9 +143,11 @@ export function App() {
 
   useEffect(() => {
     // Initial data load on mount (Coaching Class ERP)
-    useStudentStore.getState().loadStudents();
-    useFeeStore.getState().loadFeeData();
-    useExamStore.getState().loadExamsAndScores();
+    (async () => {
+      await useStudentStore.getState().loadStudents();
+      await useFeeStore.getState().loadFeeData();
+      await useExamStore.getState().loadExamsAndScores();
+    })();
     loadSettings();
     initializeRealtimeLiveSync();
 

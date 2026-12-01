@@ -36,6 +36,7 @@ interface FeeState {
   ) => Promise<FeePlan>;
   updateFeePlan: (id: string, updates: Partial<FeePlan>) => Promise<void>;
   deleteFeePlan: (id: string) => Promise<void>;
+  syncStudentFeeTotal: (studentId: string, newTotalFee: number) => Promise<void>;
   collectFee: (params: CollectFeeParams) => Promise<FeeReceipt>;
   updateReceipt: (id: string, updates: Partial<Pick<FeeReceipt, 'paymentMode' | 'transactionRef' | 'notes' | 'paymentDate'>>) => Promise<void>;
   deleteReceipt: (id: string) => Promise<void>;
@@ -206,6 +207,73 @@ export const useFeeStore = create<FeeState>((set, get) => ({
     });
   },
 
+  syncStudentFeeTotal: async (studentId, newTotalFee) => {
+    const student = useStudentStore.getState().getStudentById(studentId);
+    if (!student) return;
+    const targetTotal = Math.max(0, Number(newTotalFee) || 0);
+    const plan = get().feePlans.find((p) => p.studentId === studentId);
+
+    if (!plan) {
+      if (targetTotal > 0) {
+        await get().createFeePlanForStudent(student, {
+          id: 'custom-' + Date.now(),
+          code: 'CUSTOM',
+          name: `${student.standard} Tuition Fee`,
+          standard: student.standard,
+          stream: student.stream || 'General',
+          subjects: (student.subjects || []).map((s) => s.name),
+          durationMonths: 12,
+          totalFee: targetTotal,
+          admissionFee: 0,
+          installmentCount: 1,
+          isActive: true,
+          createdAt: new Date().toISOString()
+        });
+      }
+      return;
+    }
+
+    const totalPaid = plan.installments.reduce((sum, i) => sum + i.paidAmount, 0);
+    const effectiveTotal = Math.max(totalPaid, targetTotal);
+    const remainingToAllocate = effectiveTotal - totalPaid;
+
+    const updatedInstallments = plan.installments.map((inst) => ({ ...inst }));
+    const unpaidIndices = updatedInstallments
+      .map((inst, idx) => (inst.paidAmount < inst.amount || inst.status !== 'paid' ? idx : -1))
+      .filter((idx) => idx !== -1);
+
+    if (unpaidIndices.length > 0) {
+      const perUnpaid = Math.floor(remainingToAllocate / unpaidIndices.length);
+      const rem = remainingToAllocate - perUnpaid * unpaidIndices.length;
+      unpaidIndices.forEach((idx, i) => {
+        const inst = updatedInstallments[idx];
+        const addAmt = i === 0 ? perUnpaid + rem : perUnpaid;
+        inst.amount = inst.paidAmount + addAmt;
+        inst.balanceAmount = Math.max(0, inst.amount - inst.paidAmount);
+        inst.status = inst.balanceAmount === 0 ? 'paid' : inst.paidAmount > 0 ? 'partial' : 'pending';
+      });
+    } else if (remainingToAllocate > 0) {
+      updatedInstallments.push({
+        id: `inst-${plan.id}-${Date.now()}`,
+        studentId,
+        courseId: plan.courseId,
+        installmentNumber: updatedInstallments.length + 1,
+        title: `Installment ${updatedInstallments.length + 1}`,
+        dueDate: new Date().toISOString().split('T')[0],
+        amount: remainingToAllocate,
+        paidAmount: 0,
+        balanceAmount: remainingToAllocate,
+        status: 'pending'
+      });
+    }
+
+    await get().updateFeePlan(plan.id, {
+      installments: updatedInstallments,
+      netFeePayable: effectiveTotal,
+      totalBaseFee: effectiveTotal
+    });
+  },
+
   collectFee: async (params) => {
     const student = useStudentStore.getState().getStudentById(params.studentId);
     if (!student) throw new Error('Student not found');
@@ -217,9 +285,11 @@ export const useFeeStore = create<FeeState>((set, get) => ({
     const paymentTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     let remainingPayment = params.amountPaid;
-    let updatedInstallments = plan ? [...plan.installments] : [];
+    const updatedInstallments = plan ? plan.installments.map((inst) => ({ ...inst })) : [];
+    let computedBalanceDue = Math.max(0, (student.feeBalanceDue || 0) - params.amountPaid);
 
     if (plan && updatedInstallments.length > 0) {
+      // 1. Apply to selected installments first
       for (const inst of updatedInstallments) {
         if (params.installmentIds.includes(inst.id) && remainingPayment > 0) {
           const dueInThis = inst.balanceAmount;
@@ -234,8 +304,23 @@ export const useFeeStore = create<FeeState>((set, get) => ({
         }
       }
 
+      // 2. If user entered an amount larger than selected installment, apply overflow to next unpaid installments
+      if (remainingPayment > 0) {
+        for (const inst of updatedInstallments) {
+          if (inst.balanceAmount > 0 && remainingPayment > 0) {
+            const payTowardsThis = Math.min(remainingPayment, inst.balanceAmount);
+            inst.paidAmount += payTowardsThis;
+            inst.balanceAmount = Math.max(0, inst.amount - inst.paidAmount);
+            inst.status = inst.balanceAmount === 0 ? 'paid' : 'partial';
+            inst.lastPaymentDate = paymentDate;
+            remainingPayment -= payTowardsThis;
+          }
+        }
+      }
+
       const totalPaid = updatedInstallments.reduce((acc, curr) => acc + curr.paidAmount, 0);
       const balanceDue = Math.max(0, plan.netFeePayable - totalPaid);
+      computedBalanceDue = balanceDue;
       const planStatus = balanceDue === 0 ? 'paid' : totalPaid > 0 ? 'partial' : 'pending';
 
       const updatedPlan: FeePlan = {
@@ -257,9 +342,16 @@ export const useFeeStore = create<FeeState>((set, get) => ({
         totalFeePaid: totalPaid,
         feeBalanceDue: balanceDue
       });
+    } else {
+      const newPaid = (student.totalFeePaid || 0) + params.amountPaid;
+      computedBalanceDue = Math.max(0, (student.totalFeeAssigned || 0) - newPaid);
+      await useStudentStore.getState().updateStudent(student.id, {
+        totalFeePaid: newPaid,
+        feeBalanceDue: computedBalanceDue
+      });
     }
 
-    const currentBalanceRemaining = (student.feeBalanceDue || 0) - params.amountPaid;
+    const currentBalanceRemaining = computedBalanceDue;
 
     const receipt: FeeReceipt = {
       id: 'receipt-' + Date.now(),

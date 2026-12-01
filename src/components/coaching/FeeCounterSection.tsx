@@ -89,9 +89,11 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
 
   // Initialize data
   useEffect(() => {
-    loadStudents();
-    loadFeeData();
-    loadCoursesAndBatches();
+    (async () => {
+      await loadStudents();
+      await loadFeeData();
+      await loadCoursesAndBatches();
+    })();
   }, []);
 
   // Filter students based on search query

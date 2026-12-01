@@ -220,6 +220,80 @@ export const useStudentStore = create<StudentState>((set, get) => ({
             createdAt: now
           }
         ]);
+        await db.feeReceipts.bulkPut([
+          {
+            id: 'demo-rec-1',
+            receiptNumber: 'REC-2026-0001',
+            studentId: 'demo-stu-1',
+            enrollmentNo: 'WT-2026-001',
+            rollNo: '01',
+            studentName: 'Aarav Sharma',
+            standard: 'Class 10',
+            batchNames: [],
+            parentName: 'Rajesh Sharma',
+            parentMobile: '9876543210',
+            paymentDate: pastDate,
+            paymentTime: '10:30 AM',
+            installmentIds: ['inst-d1-1'],
+            installmentTitles: ['1st Installment'],
+            baseAmount: 6000,
+            lateFine: 0,
+            discountAmount: 0,
+            netReceived: 6000,
+            balanceRemaining: 6000,
+            paymentMode: 'upi',
+            collectedBy: 'Fee Counter Staff',
+            createdAt: now
+          },
+          {
+            id: 'demo-rec-2',
+            receiptNumber: 'REC-2026-0002',
+            studentId: 'demo-stu-2',
+            enrollmentNo: 'WT-2026-002',
+            rollNo: '02',
+            studentName: 'Ananya Verma',
+            standard: 'Class 12',
+            batchNames: [],
+            parentName: 'Suresh Verma',
+            parentMobile: '9826011223',
+            paymentDate: today,
+            paymentTime: '11:15 AM',
+            installmentIds: ['inst-d2-1'],
+            installmentTitles: ['Full Annual Fee'],
+            baseAmount: 18000,
+            lateFine: 0,
+            discountAmount: 0,
+            netReceived: 18000,
+            balanceRemaining: 0,
+            paymentMode: 'upi',
+            collectedBy: 'Fee Counter Staff',
+            createdAt: now
+          },
+          {
+            id: 'demo-rec-3',
+            receiptNumber: 'REC-2026-0003',
+            studentId: 'demo-stu-3',
+            enrollmentNo: 'WT-2026-003',
+            rollNo: '03',
+            studentName: 'Rohan Patel',
+            standard: 'Class 8',
+            batchNames: [],
+            parentName: 'Mahesh Patel',
+            parentMobile: '9755099887',
+            paymentDate: pastDate,
+            paymentTime: '04:00 PM',
+            installmentIds: ['inst-d3-1'],
+            installmentTitles: ['1st Installment'],
+            baseAmount: 3000,
+            lateFine: 0,
+            discountAmount: 0,
+            netReceived: 3000,
+            balanceRemaining: 6000,
+            paymentMode: 'cash',
+            collectedBy: 'Fee Counter Staff',
+            createdAt: now
+          }
+        ]);
         localStorage.setItem('webrajya_demo_4_seeded', 'true');
         localStudents = demoStudents;
       }
@@ -257,7 +331,7 @@ export const useStudentStore = create<StudentState>((set, get) => ({
       status: studentData.status || 'active',
       totalFeeAssigned: studentData.totalFeeAssigned || 0,
       totalFeePaid: studentData.totalFeePaid || 0,
-      feeBalanceDue: (studentData.totalFeeAssigned || 0) - (studentData.totalFeePaid || 0),
+      feeBalanceDue: Math.max(0, (studentData.totalFeeAssigned || 0) - (studentData.totalFeePaid || 0)),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -274,7 +348,7 @@ export const useStudentStore = create<StudentState>((set, get) => ({
     if (!existing) return;
     const totalAssigned = updates.totalFeeAssigned !== undefined ? updates.totalFeeAssigned : existing.totalFeeAssigned || 0;
     const totalPaid = updates.totalFeePaid !== undefined ? updates.totalFeePaid : existing.totalFeePaid || 0;
-    const balanceDue = totalAssigned - totalPaid;
+    const balanceDue = Math.max(0, totalAssigned - totalPaid);
 
     const updated: Student = {
       ...existing,

@@ -36,7 +36,7 @@ interface StudentsSectionProps {
 export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps) {
   const { students, loadStudents, addStudent, updateStudent, deleteStudent, generateNextEnrollmentNo } = useStudentStore();
   const { batches, loadCoursesAndBatches } = useCourseStore();
-  const { createFeePlanForStudent, loadFeeData } = useFeeStore();
+  const { createFeePlanForStudent, syncStudentFeeTotal, loadFeeData } = useFeeStore();
   const { shopProfile } = useSettingsStore();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -229,6 +229,7 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
           discountScholarshipPct: scholarshipPct,
           totalFeeAssigned: netAssigned
         });
+        await syncStudentFeeTotal(editingStudent.id, netAssigned);
         setEditingStudent(null);
         setIsAdmissionModalOpen(false);
         return;
