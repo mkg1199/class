@@ -8,6 +8,7 @@ import { ToastContainer, ToastMessage } from './components/common/Toast';
 import { usePwaInstall } from './utils/usePwaInstall';
 import { useAuthStore } from './store/useAuthStore';
 import { useSettingsStore } from './store/useSettingsStore';
+import { useThemeStore } from './store/useThemeStore';
 import { useStudentStore } from './store/useStudentStore';
 import { useFeeStore } from './store/useFeeStore';
 import { useExamStore } from './store/useExamStore';
@@ -90,6 +91,7 @@ export function App() {
   }, []);
 
   const { shopProfile, loadSettings } = useSettingsStore();
+  const { theme } = useThemeStore();
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
 
   // Fullscreen state with bi-directional event synchronization
@@ -232,9 +234,15 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F7F4] text-[#1C1917] flex flex-col md:flex-row font-sans antialiased">
-      {/* SECTION 3: Modern Desktop Left Sidebar (Oxford Navy #14213D) */}
-      <aside className="no-print hidden md:flex flex-col w-60 lg:w-64 bg-[#14213D] text-white shrink-0 border-r border-[#0A1220] h-screen sticky top-0 z-40 p-3.5 justify-between select-none">
+    <div
+      className="min-h-screen text-[#1C1917] flex flex-col md:flex-row font-sans antialiased transition-colors duration-200"
+      style={{ backgroundColor: theme.bg }}
+    >
+      {/* SECTION 3: Modern Desktop Left Sidebar */}
+      <aside
+        className="no-print hidden md:flex flex-col w-60 lg:w-64 text-white shrink-0 border-r h-screen sticky top-0 z-40 p-3.5 justify-between select-none transition-colors duration-200"
+        style={{ backgroundColor: theme.primary, borderColor: theme.primaryDark }}
+      >
         {/* Top: Brand Identity */}
         <div>
           <div className="flex items-center gap-2.5 px-2 py-2 border-b border-white/10 shrink-0">
@@ -262,14 +270,19 @@ export function App() {
                 <button
                   key={item.id}
                   onClick={() => setActiveSection(item.id)}
+                  style={
+                    isActive
+                      ? { backgroundColor: theme.accent, color: theme.primary }
+                      : undefined
+                  }
                   className={`h-10 px-3 rounded-xl text-xs lg:text-sm font-semibold flex items-center justify-between transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-[#C88A35] text-[#14213D] shadow-sm font-black'
+                      ? 'shadow-sm font-black'
                       : 'text-white/80 hover:bg-white/10 hover:text-white font-medium'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className={isActive ? 'text-[#14213D]' : 'text-[#E0A96D]'}>
+                    <span style={{ color: isActive ? theme.primary : theme.accentText }}>
                       {item.icon}
                     </span>
                     <span className="truncate">{item.label}</span>
@@ -433,7 +446,10 @@ export function App() {
       {/* Main Content Area (To the right of the desktop sidebar) */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         {/* Mobile Top Header (Visible on mobile only) */}
-        <header className="md:hidden no-print bg-[#14213D] text-white shrink-0 border-b border-[#0A1220] px-3.5 py-2.5 flex items-center justify-between sticky top-0 z-40 safe-area-pt shadow-xs">
+        <header
+          className="md:hidden no-print text-white shrink-0 border-b px-3.5 py-2.5 flex items-center justify-between sticky top-0 z-40 safe-area-pt shadow-xs transition-colors duration-200"
+          style={{ backgroundColor: theme.primary, borderColor: theme.primaryDark }}
+        >
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-[#C88A35]/20 text-[#E0A96D] flex items-center justify-center font-black text-xs border border-[#C88A35]/40 shrink-0">
               🎓
@@ -496,12 +512,16 @@ export function App() {
       </main>
 
       {/* Mobile Fixed Bottom Navigation Bar - Exactly 4 Focused Options */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0F2942] text-white border-t border-[#0A1D30] flex items-center justify-around py-2 px-3 shadow-2xl safe-area-pb">
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 text-white border-t flex items-center justify-around py-2 px-3 shadow-2xl safe-area-pb transition-colors duration-200"
+        style={{ backgroundColor: theme.primary, borderColor: theme.primaryDark }}
+      >
         <button
           onClick={() => setActiveSection('fee_counter')}
+          style={activeSection === 'fee_counter' ? { backgroundColor: theme.accent, color: theme.primary } : undefined}
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-bold transition-all flex-1 active:scale-95 cursor-pointer ${
             activeSection === 'fee_counter'
-              ? 'bg-[#C88A35] text-[#14213D] shadow-xs font-black'
+              ? 'shadow-xs font-black'
               : 'text-slate-300 hover:text-white'
           }`}
         >
@@ -511,9 +531,10 @@ export function App() {
 
         <button
           onClick={() => setActiveSection('students')}
+          style={activeSection === 'students' ? { backgroundColor: theme.accent, color: theme.primary } : undefined}
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-bold transition-all flex-1 active:scale-95 cursor-pointer ${
             activeSection === 'students'
-              ? 'bg-[#C88A35] text-[#14213D] shadow-xs font-black'
+              ? 'shadow-xs font-black'
               : 'text-slate-300 hover:text-white'
           }`}
         >
@@ -523,9 +544,10 @@ export function App() {
 
         <button
           onClick={() => setActiveSection('attendance')}
+          style={activeSection === 'attendance' ? { backgroundColor: theme.accent, color: theme.primary } : undefined}
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-bold transition-all flex-1 active:scale-95 cursor-pointer ${
             activeSection === 'attendance'
-              ? 'bg-[#C88A35] text-[#14213D] shadow-xs font-black'
+              ? 'shadow-xs font-black'
               : 'text-slate-300 hover:text-white'
           }`}
         >
@@ -535,9 +557,14 @@ export function App() {
 
         <button
           onClick={() => setActiveSection('more')}
+          style={
+            ['more', 'batch_groups', 'defaulters', 'exams', 'settings'].includes(activeSection)
+              ? { backgroundColor: theme.accent, color: theme.primary }
+              : undefined
+          }
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-bold transition-all flex-1 active:scale-95 cursor-pointer ${
             ['more', 'batch_groups', 'defaulters', 'exams', 'settings'].includes(activeSection)
-              ? 'bg-[#C88A35] text-[#14213D] shadow-xs font-black'
+              ? 'shadow-xs font-black'
               : 'text-slate-300 hover:text-white'
           }`}
         >

@@ -6,6 +6,11 @@
   :root {
     --color-primary-navy: #14213D;
     --color-primary-copper: #C88A35;
+    --theme-primary: #14213D;
+    --theme-primary-dark: #0A1220;
+    --theme-accent: #C88A35;
+    --theme-accent-text: #E0A96D;
+    --theme-bg: #F8F7F4;
     --color-copper-hover: #B37929;
     --color-copper-light: #FBF4EA;
     --color-bg-app: #F8F7F4;
@@ -19,7 +24,8 @@
   }
 
   body {
-    @apply bg-[#F8F7F4] text-[#1C1917] font-sans antialiased selection:bg-[#F2E5D2] selection:text-[#14213D] min-h-screen overflow-x-hidden;
+    background-color: var(--theme-bg, #F8F7F4);
+    @apply text-[#1C1917] font-sans antialiased selection:bg-[#F2E5D2] selection:text-[#14213D] min-h-screen overflow-x-hidden;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }

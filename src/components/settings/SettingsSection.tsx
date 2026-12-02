@@ -5,6 +5,7 @@ import {
   ArrowLeft, ChevronRight, Settings, Sparkles, Key, Eye, EyeOff
 } from 'lucide-react';
 import { useSettingsStore } from '../../store/useSettingsStore';
+import { useThemeStore, APP_THEMES } from '../../store/useThemeStore';
 import { ShopProfileSchema } from '../../utils/validation';
 import { PwaInstallModal } from '../common/PwaInstallModal';
 import { WINDOWS_EXE_URL } from '../../utils/constants';
@@ -19,6 +20,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
     shopProfile, isLoading,
     loadSettings, saveShopProfile, exportBackupJSON, importBackupJSON, clearAllDemoData
   } = useSettingsStore();
+  const { theme: activeTheme, setTheme } = useThemeStore();
 
   const [activeTab, setActiveTab] = useState<'shop' | 'backup' | null>(null);
   const [lastBackupTime, setLastBackupTime] = useState<string | null>(() => 
@@ -273,6 +275,57 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   <span className="font-bold text-[#172B4D]">WhatsApp Digital</span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Theme Colour Picker */}
+          <div className="bg-white border border-[#D8E1EC] rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-[#172B4D]">App Theme Colours</h3>
+                <p className="text-[11px] text-[#64748B]">
+                  Choose a colour theme for your tuition register
+                </p>
+              </div>
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-700">
+                {activeTheme.name}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
+              {APP_THEMES.map((t) => {
+                const selected = activeTheme.id === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setTheme(t.id);
+                      onToast('success', 'Theme Updated', `Switched to ${t.name}`);
+                    }}
+                    className={`p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                      selected
+                        ? 'border-stone-900 shadow-sm bg-stone-50'
+                        : 'border-stone-200 hover:border-stone-300 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <span
+                        className="w-5 h-5 rounded-full border border-black/10 shrink-0"
+                        style={{ backgroundColor: t.primary }}
+                      />
+                      <span
+                        className="w-5 h-5 rounded-full border border-black/10 shrink-0"
+                        style={{ backgroundColor: t.accent }}
+                      />
+                      <span
+                        className="w-5 h-5 rounded-full border border-black/10 shrink-0"
+                        style={{ backgroundColor: t.bg }}
+                      />
+                    </div>
+                    <div className="text-[11px] font-bold text-stone-800 truncate">{t.name}</div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
