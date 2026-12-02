@@ -74,6 +74,7 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
   const [enrollmentDate, setEnrollmentDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [feeStartDate, setFeeStartDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [feeEndDate, setFeeEndDate] = useState<string>('');
+  const [feeCycleType, setFeeCycleType] = useState<'1_month' | '1_year' | 'custom'>('1_month');
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
   const [selectedSubjects, setSelectedSubjects] = useState<StudentSubjectFee[]>([]);
 
@@ -125,11 +126,19 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
     );
   };
 
+  const computeFeeEndDate = (startStr: string, cycle: '1_month' | '1_year') => {
+    const base = startStr ? new Date(startStr) : new Date();
+    if (cycle === '1_month') {
+      base.setMonth(base.getMonth() + 1);
+    } else {
+      base.setFullYear(base.getFullYear() + 1);
+    }
+    return base.toISOString().split('T')[0];
+  };
+
   const openNewAdmission = async () => {
     const nextNo = await generateNextEnrollmentNo();
     const today = new Date().toISOString().split('T')[0];
-    const nextYear = new Date();
-    nextYear.setFullYear(nextYear.getFullYear() + 1);
     setEditingStudent(null);
     setEnrollmentNo(nextNo);
     setName('');
@@ -149,7 +158,8 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
     setAddress('');
     setEnrollmentDate(today);
     setFeeStartDate(today);
-    setFeeEndDate(nextYear.toISOString().split('T')[0]);
+    setFeeCycleType('1_month');
+    setFeeEndDate(computeFeeEndDate(today, '1_month'));
     setSelectedBatchIds([]);
     setSelectedSubjects([]);
     setScholarshipPct(0);
@@ -436,37 +446,83 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
           </div>
 
           {/* Row 4: Enrollment Date, Fee Start & Fee End Dates */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
-            <label className="sm:col-span-4 font-semibold text-stone-700">
+          <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-start gap-1.5 sm:gap-4">
+            <label className="sm:col-span-4 font-semibold text-stone-700 pt-1">
               Enrollment & Fee Dates
             </label>
-            <div className="sm:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div>
-                <span className="block text-[10px] text-stone-500 mb-0.5">Enrollment Date</span>
-                <input
-                  type="date"
-                  value={enrollmentDate}
-                  onChange={(e) => setEnrollmentDate(e.target.value)}
-                  className="w-full px-2.5 py-2 border border-stone-300 rounded-xl text-xs text-stone-900"
-                />
+            <div className="sm:col-span-8 space-y-2">
+              {/* 1 Month (Default) / 1 Year (Optional) Quick Selector */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFeeCycleType('1_month');
+                    setFeeEndDate(computeFeeEndDate(feeStartDate, '1_month'));
+                  }}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                    feeCycleType === '1_month'
+                      ? 'bg-[#14213D] text-[#E0A96D] border-[#14213D]'
+                      : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
+                  }`}
+                >
+                  1 Month Fee
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFeeCycleType('1_year');
+                    setFeeEndDate(computeFeeEndDate(feeStartDate, '1_year'));
+                  }}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                    feeCycleType === '1_year'
+                      ? 'bg-[#14213D] text-[#E0A96D] border-[#14213D]'
+                      : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
+                  }`}
+                >
+                  1 Year (Optional)
+                </button>
+                <span className="text-[10px] text-stone-400">
+                  {feeCycleType === '1_month' ? 'Monthly cycle selected' : feeCycleType === '1_year' ? 'Yearly cycle selected' : 'Custom dates'}
+                </span>
               </div>
-              <div>
-                <span className="block text-[10px] text-stone-500 mb-0.5">Fee Start Date</span>
-                <input
-                  type="date"
-                  value={feeStartDate}
-                  onChange={(e) => setFeeStartDate(e.target.value)}
-                  className="w-full px-2.5 py-2 border border-stone-300 rounded-xl text-xs text-stone-900"
-                />
-              </div>
-              <div>
-                <span className="block text-[10px] text-stone-500 mb-0.5">Fee End Date</span>
-                <input
-                  type="date"
-                  value={feeEndDate}
-                  onChange={(e) => setFeeEndDate(e.target.value)}
-                  className="w-full px-2.5 py-2 border border-stone-300 rounded-xl text-xs text-stone-900"
-                />
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <span className="block text-[10px] text-stone-500 mb-0.5">Enrollment Date</span>
+                  <input
+                    type="date"
+                    value={enrollmentDate}
+                    onChange={(e) => setEnrollmentDate(e.target.value)}
+                    className="w-full px-2.5 py-2 border border-stone-300 rounded-xl text-xs text-stone-900"
+                  />
+                </div>
+                <div>
+                  <span className="block text-[10px] text-stone-500 mb-0.5">Fee Start Date</span>
+                  <input
+                    type="date"
+                    value={feeStartDate}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setFeeStartDate(nextStart);
+                      if (feeCycleType === '1_month' || feeCycleType === '1_year') {
+                        setFeeEndDate(computeFeeEndDate(nextStart, feeCycleType));
+                      }
+                    }}
+                    className="w-full px-2.5 py-2 border border-stone-300 rounded-xl text-xs text-stone-900"
+                  />
+                </div>
+                <div>
+                  <span className="block text-[10px] text-stone-500 mb-0.5">Fee End Date</span>
+                  <input
+                    type="date"
+                    value={feeEndDate}
+                    onChange={(e) => {
+                      setFeeCycleType('custom');
+                      setFeeEndDate(e.target.value);
+                    }}
+                    className="w-full px-2.5 py-2 border border-stone-300 rounded-xl text-xs text-stone-900"
+                  />
+                </div>
               </div>
             </div>
           </div>

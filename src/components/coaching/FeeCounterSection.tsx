@@ -32,9 +32,10 @@ import { sendFeeDueReminderWhatsApp } from '../../lib/coachingWhatsApp';
 
 interface FeeCounterSectionProps {
   initialStudentId?: string | null;
+  onNavigate?: (section: 'students' | 'attendance' | 'defaulters') => void;
 }
 
-export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) {
+export function FeeCounterSection({ initialStudentId, onNavigate }: FeeCounterSectionProps) {
   const { students, searchStudents, loadStudents } = useStudentStore();
   const {
     feePlans,
@@ -72,6 +73,7 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
   const [transactionRef, setTransactionRef] = useState('');
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showExtraOptions, setShowExtraOptions] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<FeeReceipt | null>(null);
 
   // Edit Receipt Modal state
@@ -283,18 +285,60 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
     }
   };
 
+  const { totalStudentsCount, totalCollectedSum, totalPendingSum } = useMemo(() => {
+    let activeCount = 0;
+    let collected = 0;
+    let pending = 0;
+    for (const s of students) {
+      if (s.status !== 'inactive') activeCount++;
+      collected += s.totalFeePaid || 0;
+      pending += s.feeBalanceDue || 0;
+    }
+    return { totalStudentsCount: activeCount, totalCollectedSum: collected, totalPendingSum: pending };
+  }, [students]);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Simple Teacher Overview Strip */}
+      {!selectedStudent && (
+        <div className="grid grid-cols-3 gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate?.('students')}
+            className="bg-white rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 shadow-xs text-left hover:border-[#C88A35] transition-colors cursor-pointer"
+          >
+            <span className="text-[11px] text-stone-500 font-semibold block">Total Students</span>
+            <span className="font-mono text-xl sm:text-2xl font-black text-stone-900">{totalStudentsCount}</span>
+          </button>
+          <div className="bg-white rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 shadow-xs">
+            <span className="text-[11px] text-emerald-700 font-semibold block">Fees Collected</span>
+            <span className="font-mono text-xl sm:text-2xl font-black text-emerald-700">
+              ₹{totalCollectedSum.toLocaleString('en-IN')}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate?.('defaulters')}
+            className="bg-white rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 shadow-xs text-left hover:border-red-300 transition-colors cursor-pointer"
+          >
+            <span className="text-[11px] text-red-700 font-semibold block">Pending Fees</span>
+            <span className="font-mono text-xl sm:text-2xl font-black text-red-600">
+              ₹{totalPendingSum.toLocaleString('en-IN')}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Top Banner / Student Finder */}
       <div className="bg-white rounded-2xl border border-stone-200/80 p-5 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-stone-900 flex items-center gap-2">
               <Receipt className="w-6 h-6 text-[#C88A35]" />
-              Fee Collection Counter
+              Collect Fees
             </h1>
             <p className="text-xs text-stone-500 mt-0.5">
-              Rapid student search, installment settlement, UPI scan-to-pay & receipt generation
+              Tap a student below, enter the amount, and send the receipt on WhatsApp
             </p>
           </div>
 
@@ -613,68 +657,150 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
                     })}
                   </div>
 
-                  {/* Payment Details Form */}
+                  {/* Payment Details Form (Simple Teacher Mode) */}
                   <form onSubmit={handleCollectFee} className="space-y-4 pt-2">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
-                          Amount to Pay (₹)
-                        </label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-xs font-semibold text-stone-700">
+                            Amount Received (₹) *
+                          </label>
+                          {(selectedStudent.feeBalanceDue || 0) > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setCustomAmount(String(selectedStudent.feeBalanceDue || 0))}
+                              className="text-[10px] font-bold text-[#C88A35] hover:underline cursor-pointer"
+                            >
+                              Fill Full Due (₹{(selectedStudent.feeBalanceDue || 0).toLocaleString('en-IN')})
+                            </button>
+                          )}
+                        </div>
                         <input
                           type="number"
                           value={customAmount}
                           onChange={(e) => setCustomAmount(e.target.value)}
-                          className="w-full px-3 py-2 border border-stone-300 rounded-xl font-mono font-bold text-[#C88A35] focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/25 focus:border-[#C88A35] text-sm"
+                          className="w-full px-3.5 py-2.5 border border-stone-300 rounded-xl font-mono font-bold text-[#14213D] focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/25 focus:border-[#C88A35] text-base"
                           required
                         />
                       </div>
+
                       <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
-                          Late Fine / Extra (₹)
+                        <label className="block text-xs font-semibold text-stone-700 mb-1">
+                          Payment Date
                         </label>
                         <input
-                          type="number"
-                          value={lateFine || ''}
-                          onChange={(e) => setLateFine(Number(e.target.value) || 0)}
-                          placeholder="0"
-                          className="w-full px-3 py-2 border border-stone-300 rounded-xl font-mono text-sm focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/25"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
-                          Scholarship / Concession (₹)
-                        </label>
-                        <input
-                          type="number"
-                          value={discountAmount || ''}
-                          onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
-                          placeholder="0"
-                          className="w-full px-3 py-2 border border-stone-300 rounded-xl font-mono text-sm focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/25"
+                          type="date"
+                          value={paymentDate}
+                          onChange={(e) => setPaymentDate(e.target.value)}
+                          className="w-full px-3.5 py-2.5 border border-stone-300 rounded-xl text-sm focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/25"
+                          required
                         />
                       </div>
                     </div>
 
-                    {/* Payment Mode Selector */}
+                    {/* Simple Payment Mode Selector */}
                     <div>
-                      <label className="block text-xs font-medium text-stone-700 mb-1.5">
-                        Payment Mode
+                      <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                        How did they pay?
                       </label>
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                        {(['upi', 'cash', 'card', 'cheque', 'netbanking'] as FeePaymentMode[]).map((mode) => (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {(['cash', 'upi'] as FeePaymentMode[]).map((mode) => (
                           <button
                             key={mode}
                             type="button"
                             onClick={() => setPaymentMode(mode)}
-                            className={`py-2 px-3 rounded-xl border text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+                            className={`py-2.5 px-4 rounded-xl border text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                               paymentMode === mode
                                 ? 'bg-[#14213D] text-[#E0A96D] border-[#14213D] shadow-xs'
                                 : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100'
                             }`}
                           >
-                            {mode}
+                            {mode === 'cash' ? '💵 Cash' : '📱 UPI / Online'}
                           </button>
                         ))}
                       </div>
+                    </div>
+
+                    {/* Extra Options Toggle */}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowExtraOptions((prev) => !prev)}
+                        className="text-xs font-semibold text-[#C88A35] hover:text-[#B37929] cursor-pointer"
+                      >
+                        {showExtraOptions ? '− Hide Extra Options' : '+ Extra Options (Fine, Discount, Card/Cheque, Note)'}
+                      </button>
+
+                      {showExtraOptions && (
+                        <div className="mt-3 p-3.5 bg-stone-50 rounded-xl border border-stone-200 space-y-3">
+                          <div className="grid grid-cols-3 gap-2">
+                            {(['card', 'cheque', 'netbanking'] as FeePaymentMode[]).map((mode) => (
+                              <button
+                                key={mode}
+                                type="button"
+                                onClick={() => setPaymentMode(mode)}
+                                className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold uppercase cursor-pointer ${
+                                  paymentMode === mode
+                                    ? 'bg-[#14213D] text-[#E0A96D] border-[#14213D]'
+                                    : 'bg-white border-stone-200 text-stone-700'
+                                }`}
+                              >
+                                {mode}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                                Late Fine / Extra (₹)
+                              </label>
+                              <input
+                                type="number"
+                                value={lateFine || ''}
+                                onChange={(e) => setLateFine(Number(e.target.value) || 0)}
+                                placeholder="0"
+                                className="w-full px-3 py-2 border border-stone-300 rounded-xl bg-white font-mono text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                                Discount / Concession (₹)
+                              </label>
+                              <input
+                                type="number"
+                                value={discountAmount || ''}
+                                onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
+                                placeholder="0"
+                                className="w-full px-3 py-2 border border-stone-300 rounded-xl bg-white font-mono text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                                Reference / Cheque No
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="Optional UTR / Cheque #"
+                                value={transactionRef}
+                                onChange={(e) => setTransactionRef(e.target.value)}
+                                className="w-full px-3 py-2 border border-stone-300 rounded-xl bg-white font-mono text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                                Note / Remark
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="Optional note"
+                                value={notes}
+                                onChange={(e) => setNotes(e.target.value)}
+                                className="w-full px-3 py-2 border border-stone-300 rounded-xl bg-white text-xs"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Dynamic UPI QR Code Display if UPI is selected */}
@@ -690,56 +816,17 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
                         <div className="space-y-1 text-center sm:text-left">
                           <span className="text-xs font-bold text-[#14213D] flex items-center gap-1.5 justify-center sm:justify-start">
                             <QrCode className="w-4 h-4 text-[#C88A35]" />
-                            Scan with GPay, PhonePe, Paytm, BHIM
+                            Scan with GPay, PhonePe, Paytm
                           </span>
                           <p className="text-xs text-stone-600">
-                            UPI ID: <strong className="font-mono text-[#14213D]">{shopProfile.upiId || 'apexacademy@upi'}</strong>
+                            UPI ID: <strong className="font-mono text-[#14213D]">{shopProfile.upiId || 'webrajyatuition@upi'}</strong>
                           </p>
                           <p className="text-[11px] text-stone-500">
-                            Exact amount ₹{netPayable.toLocaleString('en-IN')} will be pre-filled on parent's phone.
+                            Amount ₹{netPayable.toLocaleString('en-IN')} will be pre-filled.
                           </p>
                         </div>
                       </div>
                     )}
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
-                          Payment Date
-                        </label>
-                        <input
-                          type="date"
-                          value={paymentDate}
-                          onChange={(e) => setPaymentDate(e.target.value)}
-                          className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/25"
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
-                          Transaction Ref / UPI UTR / Cheque No
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. UTR-30491823901 or Cheque #00412"
-                          value={transactionRef}
-                          onChange={(e) => setTransactionRef(e.target.value)}
-                          className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm font-mono focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/25"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-stone-700 mb-1">
-                          Remarks / Note
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Optional remark on receipt"
-                          value={notes}
-                          onChange={(e) => setNotes(e.target.value)}
-                          className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:outline-hidden focus:ring-2 focus:ring-[#C88A35]/25"
-                        />
-                      </div>
-                    </div>
 
                     {/* Total Net Settlement Summary & Submit */}
                     <div className="pt-4 border-t border-stone-100 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -766,29 +853,72 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
           </div>
         </div>
       ) : (
-        /* Empty State: Prompt to select a student */
-        <div className="bg-white rounded-2xl border border-gray-200/80 p-12 text-center shadow-xs">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4">
-            <User className="w-8 h-8" />
+        /* Empty State: Instant 1-Tap Student List */
+        <div className="bg-white rounded-2xl border border-stone-200/80 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-stone-900">Tap a Student to Collect Fee</h3>
+              <p className="text-xs text-stone-500">
+                Choose any student below or search by name or mobile number above
+              </p>
+            </div>
+            {onNavigate && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('students')}
+                  className="px-3.5 py-2 bg-[#C88A35] hover:bg-[#B37929] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Student
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('attendance')}
+                  className="px-3.5 py-2 bg-[#14213D] hover:bg-[#1E3158] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-[#E0A96D]" />
+                  Attendance
+                </button>
+              </div>
+            )}
           </div>
-          <h3 className="text-lg font-bold text-gray-900">Select a Student to Begin Fee Collection</h3>
-          <p className="text-sm text-gray-500 mt-1 max-w-md mx-auto">
-            Use the search bar above or choose from recent students below to collect installments, issue fee receipts, or view payment history.
-          </p>
 
-          {/* Quick pick chips */}
-          <div className="mt-6 flex flex-wrap justify-center gap-2 max-w-xl mx-auto">
-            {students.slice(0, 5).map((s) => (
-              <button
-                key={s.id}
-                onClick={() => setSelectedStudentId(s.id)}
-                className="px-3.5 py-2 bg-gray-50 hover:bg-emerald-50 border border-gray-200 hover:border-emerald-300 rounded-xl text-xs font-medium text-gray-700 hover:text-emerald-900 transition-all flex items-center gap-2 cursor-pointer"
-              >
-                <span>{s.name}</span>
-                <span className="text-[10px] font-mono text-gray-400">({s.enrollmentNo})</span>
-              </button>
-            ))}
-          </div>
+          {students.length === 0 ? (
+            <div className="py-10 text-center border-2 border-dashed border-stone-200 rounded-xl space-y-2">
+              <User className="w-8 h-8 text-stone-400 mx-auto" />
+              <p className="text-sm font-semibold text-stone-700">No students added yet</p>
+              <p className="text-xs text-stone-500">Add your first student to start collecting fees.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {students.slice(0, 24).map((s) => {
+                const due = s.feeBalanceDue || 0;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSelectedStudentId(s.id)}
+                    className="p-3 bg-stone-50 hover:bg-[#FAF7F0] border border-stone-200 hover:border-[#C88A35] rounded-xl text-left transition-all flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-stone-900 truncate">{s.name}</div>
+                      <div className="text-[11px] text-stone-500">{s.standard} • {s.parentMobile}</div>
+                    </div>
+                    <span
+                      className={`text-[11px] font-mono font-bold px-2 py-1 rounded-lg shrink-0 ${
+                        due > 0
+                          ? 'bg-red-50 text-red-700 border border-red-200'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      }`}
+                    >
+                      {due > 0 ? `Due ₹${due.toLocaleString('en-IN')}` : 'Paid ✓'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

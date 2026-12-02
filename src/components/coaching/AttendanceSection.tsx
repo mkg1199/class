@@ -29,6 +29,7 @@ export function AttendanceSection() {
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [attendanceMap, setAttendanceMap] = useState<Record<string, { status: AttendanceStatus; remarks: string }>>({});
   const [isSaved, setIsSaved] = useState(false);
+  const [showAdvancedStatus, setShowAdvancedStatus] = useState(false);
 
   useEffect(() => {
     loadCoursesAndBatches();
@@ -214,6 +215,13 @@ export function AttendanceSection() {
             >
               All Absent
             </button>
+            <button
+              type="button"
+              onClick={() => setShowAdvancedStatus((prev) => !prev)}
+              className="px-2.5 py-1 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs rounded-lg font-medium transition-colors cursor-pointer"
+            >
+              {showAdvancedStatus ? 'Simple View' : '+ Late / Note'}
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -299,17 +307,19 @@ export function AttendanceSection() {
                   </div>
 
                   {/* Big Thumb-friendly status buttons */}
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {(['present', 'absent', 'late', 'excused'] as AttendanceStatus[]).map((st) => {
+                  <div className={`grid ${showAdvancedStatus ? 'grid-cols-4' : 'grid-cols-2'} gap-2`}>
+                    {(showAdvancedStatus
+                      ? (['present', 'absent', 'late', 'excused'] as AttendanceStatus[])
+                      : (['present', 'absent'] as AttendanceStatus[])
+                    ).map((st) => {
                       const isActive = currentStatus === st;
-                      const label = st === 'present' ? 'P' : st === 'absent' ? 'A' : st === 'late' ? 'L' : 'E';
-                      const fullLabel = st === 'present' ? 'Present' : st === 'absent' ? 'Absent' : st === 'late' ? 'Late' : 'Excused';
+                      const fullLabel = st === 'present' ? '✓ Present' : st === 'absent' ? '✕ Absent' : st === 'late' ? 'Late' : 'Excused';
 
                       return (
                         <button
                           key={st}
                           onClick={() => handleStatusChange(student.id, st)}
-                          className={`py-2 rounded-xl text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+                          className={`py-2.5 rounded-xl text-xs font-bold transition-all active:scale-95 cursor-pointer ${
                             isActive
                               ? st === 'present'
                                 ? 'bg-emerald-600 text-white shadow-xs'
@@ -327,14 +337,16 @@ export function AttendanceSection() {
                     })}
                   </div>
 
-                  {/* Mobile Remarks Input */}
-                  <input
-                    type="text"
-                    placeholder="Add remark / excuse..."
-                    value={attendanceMap[student.id]?.remarks || ''}
-                    onChange={(e) => handleRemarkChange(student.id, e.target.value)}
-                    className="w-full px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs"
-                  />
+                  {/* Mobile Remarks Input (only when + Late / Note is toggled) */}
+                  {showAdvancedStatus && (
+                    <input
+                      type="text"
+                      placeholder="Add remark / excuse..."
+                      value={attendanceMap[student.id]?.remarks || ''}
+                      onChange={(e) => handleRemarkChange(student.id, e.target.value)}
+                      className="w-full px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs"
+                    />
+                  )}
                 </div>
               );
             })
