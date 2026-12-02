@@ -365,7 +365,7 @@ export function BatchGroupsSection() {
 
       {/* Create / Rename Folder Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
             <div className="px-5 py-4 bg-[#14213D] text-white flex items-center justify-between">
               <h3 className="font-bold text-sm">

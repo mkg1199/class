@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { ShopProfile, PrintSettings, BillingSettings, SupabaseConfig } from '../types';
 import { db, DEFAULT_SHOP_PROFILE, DEFAULT_PRINT_SETTINGS, DEFAULT_BILLING_SETTINGS, DEFAULT_SUPABASE_CONFIG } from '../lib/db';
 import { resetSupabaseClient, testSupabaseConnection, getSupabaseClient } from '../lib/supabase';
-import { useBillingStore } from './useBillingStore';
 
 interface SettingsState {
   shopProfile: ShopProfile;
@@ -369,7 +368,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         sessionStorage.setItem('webrajya_backup_banner_dismissed', 'true');
       } catch (_) {}
     }
-    useBillingStore.getState().clearBill();
 
     // Wipe remote test rows from Supabase (preserving API keys, credentials, categories & settings!)
     const client = getSupabaseClient();

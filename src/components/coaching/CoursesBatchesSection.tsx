@@ -421,7 +421,7 @@ export function CoursesBatchesSection() {
 
       {/* CREATE / EDIT COURSE MODAL */}
       {isAddCourseModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-900 text-white">
               <h3 className="font-bold text-sm">
@@ -555,7 +555,7 @@ export function CoursesBatchesSection() {
 
       {/* CREATE / EDIT BATCH MODAL */}
       {isAddBatchModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-900 text-white">
               <h3 className="font-bold text-sm">

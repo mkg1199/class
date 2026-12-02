@@ -42,7 +42,7 @@ export function MobileMoreDrawer({
     <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end">
       {/* Dark backdrop overlay */}
       <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        className="fixed inset-0 bg-slate-900/60 transition-opacity animate-in fade-in duration-200"
         onClick={onClose}
       />
 

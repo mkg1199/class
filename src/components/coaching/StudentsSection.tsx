@@ -1109,7 +1109,7 @@ export function StudentsSection({ onNavigateToFeeCounter }: StudentsSectionProps
 
       {/* STUDENT ID CARD MODAL */}
       {selectedStudentForIdCard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex justify-between items-center pb-2 border-b border-gray-100">
               <h3 className="font-bold text-gray-900 text-sm flex items-center gap-1.5">

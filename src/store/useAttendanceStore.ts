@@ -13,9 +13,10 @@ interface BatchStudentAttendance {
 interface AttendanceState {
   attendanceRecords: AttendanceRecord[];
   isLoading: boolean;
+  hasLoaded: boolean;
   error: string | null;
 
-  loadAttendance: () => Promise<void>;
+  loadAttendance: (force?: boolean) => Promise<void>;
   markBatchAttendance: (
     batchId: string,
     batchName: string,
@@ -38,15 +39,18 @@ interface AttendanceState {
 export const useAttendanceStore = create<AttendanceState>((set, get) => ({
   attendanceRecords: [],
   isLoading: false,
+  hasLoaded: false,
   error: null,
 
-  loadAttendance: async () => {
+  loadAttendance: async (force = false) => {
+    if ((get().hasLoaded || get().isLoading) && !force) return;
     set({ isLoading: true, error: null });
     try {
       const records = await db.attendance.toArray();
       set({
         attendanceRecords: records.sort((a, b) => b.date.localeCompare(a.date)),
-        isLoading: false
+        isLoading: false,
+        hasLoaded: true
       });
     } catch (err: any) {
       console.error('Failed to load attendance from Dexie:', err);

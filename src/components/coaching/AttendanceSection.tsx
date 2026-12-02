@@ -120,11 +120,18 @@ export function AttendanceSection() {
     setIsSaved(true);
   };
 
-  // Metrics
-  const presentCount = batchStudents.filter((s) => attendanceMap[s.id]?.status === 'present').length;
-  const absentCount = batchStudents.filter((s) => attendanceMap[s.id]?.status === 'absent').length;
-  const lateCount = batchStudents.filter((s) => attendanceMap[s.id]?.status === 'late').length;
-  const attendanceRate = batchStudents.length > 0 ? Math.round((presentCount / batchStudents.length) * 100) : 0;
+  // Metrics (single-pass memoized)
+  const { presentCount, absentCount, attendanceRate } = useMemo(() => {
+    let present = 0;
+    let absent = 0;
+    for (const s of batchStudents) {
+      const st = attendanceMap[s.id]?.status;
+      if (st === 'present') present++;
+      else if (st === 'absent') absent++;
+    }
+    const rate = batchStudents.length > 0 ? Math.round((present / batchStudents.length) * 100) : 0;
+    return { presentCount: present, absentCount: absent, attendanceRate: rate };
+  }, [batchStudents, attendanceMap]);
 
   return (
     <div className="space-y-6">

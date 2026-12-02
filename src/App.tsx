@@ -8,7 +8,6 @@ import { ToastContainer, ToastMessage } from './components/common/Toast';
 import { usePwaInstall } from './utils/usePwaInstall';
 import { useAuthStore } from './store/useAuthStore';
 import { useSettingsStore } from './store/useSettingsStore';
-import { initializeRealtimeLiveSync } from './lib/realtimeSync';
 import { useStudentStore } from './store/useStudentStore';
 import { useFeeStore } from './store/useFeeStore';
 import { useExamStore } from './store/useExamStore';
@@ -139,7 +138,6 @@ export function App() {
     }
   };
 
-  const isSyncingRef = useRef(false);
 
   useEffect(() => {
     // Initial data load on mount (Coaching Class ERP)
@@ -149,43 +147,6 @@ export function App() {
       await useExamStore.getState().loadExamsAndScores();
     })();
     loadSettings();
-    initializeRealtimeLiveSync();
-
-    // Event-driven & adaptive background synchronization with Mutex
-    const runSilentSync = async () => {
-      if (isSyncingRef.current || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) {
-        return;
-      }
-      isSyncingRef.current = true;
-      try {
-        await Promise.allSettled([
-          loadSettings()
-        ]);
-      } catch (_) {
-        // Silent background suppression
-      } finally {
-        isSyncingRef.current = false;
-      }
-    };
-
-    const heartbeatInterval = setInterval(runSilentSync, 60000);
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        runSilentSync();
-      }
-    };
-
-    window.addEventListener('online', runSilentSync);
-    window.addEventListener('focus', handleVisibilityChange);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      clearInterval(heartbeatInterval);
-      window.removeEventListener('online', runSilentSync);
-      window.removeEventListener('focus', handleVisibilityChange);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
   }, [loadSettings]);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);

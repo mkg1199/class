@@ -257,7 +257,7 @@ export function ExamsMarksSection() {
 
       {/* SCHEDULE EXAM MODAL */}
       {isAddExamModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-900 text-white">
               <h3 className="font-bold text-sm">Schedule Test / Exam</h3>
@@ -367,7 +367,7 @@ export function ExamsMarksSection() {
 
       {/* MARKS ENTRY MODAL */}
       {selectedExamForMarks && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-900 text-white">
               <div>
@@ -516,7 +516,7 @@ export function ExamsMarksSection() {
 
       {/* STUDENT REPORT CARD PREVIEW MODAL */}
       {selectedScoreForReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden p-6 space-y-4">
             <div className="flex justify-between items-center pb-2 border-b border-gray-100">
               <h3 className="font-bold text-gray-900 text-sm flex items-center gap-1.5">

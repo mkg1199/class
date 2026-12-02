@@ -137,8 +137,16 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
   }, [selectedInstallmentIds, studentFeePlan, customAmount]);
 
   const netPayable = Math.max(0, basePayableAmount + lateFine - discountAmount);
+  const [debouncedQrAmount, setDebouncedQrAmount] = useState(netPayable);
 
-  // Generate UPI payment QR URL (standard UPI specification)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQrAmount(netPayable);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [netPayable]);
+
+  // Generate UPI payment QR URL (debounced so typing never triggers HTTP requests per keystroke)
   const upiQrUrl = useMemo(() => {
     const upiId = shopProfile.upiId || 'webrajyatuition@upi';
     const payeeName = encodeURIComponent(
@@ -147,9 +155,9 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
         : 'WebRajya Tuition'
     );
     const note = encodeURIComponent(`Fee-${selectedStudent?.enrollmentNo || 'Receipt'}`);
-    const upiUri = `upi://pay?pa=${upiId}&pn=${payeeName}&am=${netPayable}&cu=INR&tn=${note}`;
+    const upiUri = `upi://pay?pa=${upiId}&pn=${payeeName}&am=${debouncedQrAmount}&cu=INR&tn=${note}`;
     return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUri)}`;
-  }, [shopProfile, netPayable, selectedStudent]);
+  }, [shopProfile, debouncedQrAmount, selectedStudent]);
 
   const handleSelectStudent = (student: Student) => {
     setSelectedStudentId(student.id);
@@ -786,7 +794,7 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
 
       {/* Edit Receipt Modal */}
       {editingReceipt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
             <div className="px-5 py-4 bg-[#14213D] text-white flex items-center justify-between">
               <h3 className="font-bold text-sm">Edit Receipt: {editingReceipt.receiptNumber}</h3>
@@ -857,7 +865,7 @@ export function FeeCounterSection({ initialStudentId }: FeeCounterSectionProps) 
 
       {/* Edit Fee Plan Modal */}
       {isEditPlanOpen && studentFeePlan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
             <div className="px-5 py-4 bg-[#14213D] text-white flex items-center justify-between">
               <h3 className="font-bold text-sm">Edit Fee Plan: {selectedStudent?.name}</h3>

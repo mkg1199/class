@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { Exam, ExamScore } from '../types';
 import { db } from '../lib/db';
-import { INITIAL_EXAMS } from '../lib/seedData';
 
 interface StudentScoreInput {
   studentId: string;
@@ -16,9 +15,10 @@ interface ExamState {
   exams: Exam[];
   examScores: ExamScore[];
   isLoading: boolean;
+  hasLoaded: boolean;
   error: string | null;
 
-  loadExamsAndScores: () => Promise<void>;
+  loadExamsAndScores: (force?: boolean) => Promise<void>;
   createExam: (examData: Omit<Exam, 'id' | 'createdAt'>) => Promise<Exam>;
   updateExam: (id: string, updates: Partial<Exam>) => Promise<void>;
   deleteExam: (id: string) => Promise<void>;
@@ -41,9 +41,11 @@ export const useExamStore = create<ExamState>((set, get) => ({
   exams: [],
   examScores: [],
   isLoading: false,
+  hasLoaded: false,
   error: null,
 
-  loadExamsAndScores: async () => {
+  loadExamsAndScores: async (force = false) => {
+    if ((get().hasLoaded || get().isLoading) && !force) return;
     set({ isLoading: true, error: null });
     try {
       let localExams = await db.exams.toArray();
@@ -58,7 +60,8 @@ export const useExamStore = create<ExamState>((set, get) => ({
       set({
         exams: localExams.sort((a, b) => b.examDate.localeCompare(a.examDate)),
         examScores: localScores,
-        isLoading: false
+        isLoading: false,
+        hasLoaded: true
       });
     } catch (err: any) {
       console.error('Failed to load exams & scores from Dexie:', err);

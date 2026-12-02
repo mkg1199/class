@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { FeePlan, FeeReceipt, FeeInstallmentSchedule, Student, Course } from '../types';
 import { db } from '../lib/db';
-import { INITIAL_FEE_PLANS } from '../lib/seedData';
 import { useStudentStore } from './useStudentStore';
 
 interface CollectFeeParams {
@@ -24,9 +23,10 @@ interface FeeState {
   feePlans: FeePlan[];
   feeReceipts: FeeReceipt[];
   isLoading: boolean;
+  hasLoaded: boolean;
   error: string | null;
 
-  loadFeeData: () => Promise<void>;
+  loadFeeData: (force?: boolean) => Promise<void>;
   createFeePlanForStudent: (
     student: Student,
     course: Course,
@@ -50,9 +50,11 @@ export const useFeeStore = create<FeeState>((set, get) => ({
   feePlans: [],
   feeReceipts: [],
   isLoading: false,
+  hasLoaded: false,
   error: null,
 
-  loadFeeData: async () => {
+  loadFeeData: async (force = false) => {
+    if ((get().hasLoaded || get().isLoading) && !force) return;
     set({ isLoading: true, error: null });
     try {
       const localPlans = await db.feePlans.toArray();
@@ -78,7 +80,8 @@ export const useFeeStore = create<FeeState>((set, get) => ({
       set({
         feePlans: localPlans,
         feeReceipts: localReceipts.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-        isLoading: false
+        isLoading: false,
+        hasLoaded: true
       });
     } catch (err: any) {
       console.error('Failed to load fee plans/receipts from Dexie:', err);

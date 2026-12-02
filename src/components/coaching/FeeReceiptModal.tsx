@@ -15,7 +15,7 @@ export function FeeReceiptModal({ receipt, profile, onClose }: FeeReceiptModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[95vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header Bar */}
         <div className="px-6 py-4 border-b border-[#0A1220] flex items-center justify-between bg-[#14213D] text-white">

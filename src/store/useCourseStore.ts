@@ -1,15 +1,15 @@
 import { create } from 'zustand';
 import { Course, Batch } from '../types';
 import { db } from '../lib/db';
-import { INITIAL_COURSES, INITIAL_BATCHES } from '../lib/seedData';
 
 interface CourseState {
   courses: Course[];
   batches: Batch[];
   isLoading: boolean;
+  hasLoaded: boolean;
   error: string | null;
 
-  loadCoursesAndBatches: () => Promise<void>;
+  loadCoursesAndBatches: (force?: boolean) => Promise<void>;
   addCourse: (courseData: Omit<Course, 'id' | 'createdAt'>) => Promise<Course>;
   updateCourse: (id: string, updates: Partial<Course>) => Promise<void>;
   deleteCourse: (id: string) => Promise<void>;
@@ -27,9 +27,11 @@ export const useCourseStore = create<CourseState>((set, get) => ({
   courses: [],
   batches: [],
   isLoading: false,
+  hasLoaded: false,
   error: null,
 
-  loadCoursesAndBatches: async () => {
+  loadCoursesAndBatches: async (force = false) => {
+    if ((get().hasLoaded || get().isLoading) && !force) return;
     set({ isLoading: true, error: null });
     try {
       let localCourses = await db.courses.toArray();
@@ -121,7 +123,8 @@ export const useCourseStore = create<CourseState>((set, get) => ({
       set({
         courses: localCourses.sort((a, b) => a.name.localeCompare(b.name)),
         batches: localBatches.sort((a, b) => a.name.localeCompare(b.name)),
-        isLoading: false
+        isLoading: false,
+        hasLoaded: true
       });
     } catch (err: any) {
       console.error('Failed to load courses & batches from Dexie:', err);
